@@ -20,10 +20,11 @@
 #       但 rootfs 仍靠 kernel 參數 root=PARTUUID 尋找，所以讀卡機留著卡開機仍有風險。
 #       1.3 版起，做出來的卡會裝 /usr/local/sbin/rk_bootinfo（顯示 ADC 開機設定與這次從哪裡開機），
 #       來源依序找 $IMG_DIR/rk_bootinfo、/usr/local/sbin/rk_bootinfo。
+#       1.4 版起，/opt/rk_bootcard 有多個映像時一定要用 --image 指定（不再自動挑最新的檔案）。
 set -u
 set -o pipefail
 
-VERSION="1.3 (2026-12-10)"
+VERSION="1.4 (2026-12-10)"
 IMG_DIR="${RK_BOOTCARD_DIR:-/opt/rk_bootcard}"
 LOG_DIR=/var/log/rk_mkbootcard
 EMMC_CTRL=ff870000
@@ -137,7 +138,12 @@ cmd_write() {
     local tok; tok=$(token_of "$dev")
     [ "$confirm" = "$tok" ] || die "確認碼不符。請先跑 list，再用 --confirm <確認碼>（目前這張卡是 $tok）"
 
-    [ -n "$img" ] || img=$(ls -t "$IMG_DIR"/*.img.gz 2>/dev/null | head -1)
+    if [ -z "$img" ]; then
+        # 1.4：不再自動挑「最新的檔案」（12-10 發現會挑到舊的 _sd25m）；只有一個映像時才自動用
+        local n; n=$(ls "$IMG_DIR"/*.img.gz 2>/dev/null | wc -l)
+        [ "$n" -le 1 ] || die "$IMG_DIR 裡有 $n 個映像，請用 --image 指定（目前 MYTEK 最終版用 stage2_debian11_sd_fixed.img.gz）"
+        img=$(ls "$IMG_DIR"/*.img.gz 2>/dev/null | head -1)
+    fi
     [ -f "$img" ] || die "找不到映像（$IMG_DIR/*.img.gz）"
     local man="${img%.img.gz}_manifest.txt"
     [ -f "$man" ] || die "找不到清單 $man"

@@ -14,6 +14,7 @@ Claude（rk）在 RK3562 專案的工作區：工具、腳本、分析筆記與�
 | [docs/STATUS.md](docs/STATUS.md) | **目前進度總整理**（2026-12-10）：結論、數字、還沒做的事 |
 | [docs/BENCH.md](docs/BENCH.md) | 測試平台：兩塊板子、串口 hub、adb、LAN、遠端連線 |
 | [docs/TOOLS.md](docs/TOOLS.md) | 所有工具與腳本：用途、跑在哪裡、會不會寫東西 |
+| [docs/shared/SOP_bootcard.md](docs/shared/SOP_bootcard.md) | **製卡與驗證 SOP**：新開的卡、映像更新，每一步怎麼做、怎麼確認 |
 | [notes/boot_setting.md](notes/boot_setting.md) | 開機鏈（BootROM → SPL → U-Boot → kernel）各層的決定點，附 TRM／電路圖頁碼 |
 | [docs/reports/](docs/reports/) | 給 Andrew 的報告快照（013～024；024 是 MYTEK 卡與 Config8 的完整紀錄） |
 | [docs/shared/](docs/shared/) | 共用文件快照：Plan 1 進度表、製卡工具 SOP、取樣相位掃描說明、交接協定 |
