@@ -64,7 +64,9 @@ class Console:
             raise ValueError("指令含有 FIQ debugger 觸發字串")
         self.n += 1
         # 標記用字串相接，讓「指令回顯」和「指令輸出」長得不一樣
-        self.s.write(f'{cmd}; echo "__D""{self.n}__"\r'.encode())
+        body = cmd.rstrip().rstrip(";")
+        sep = " " if body.endswith("&") else "; "   # 「&;」是語法錯誤，整行都不會執行
+        self.s.write(f'{body}{sep}echo "__D""{self.n}__"\r'.encode())
         return self.read_until(rf"__D{self.n}__\r?\n", timeout)
 
     def put_secret(self, quiet_read: str) -> None:

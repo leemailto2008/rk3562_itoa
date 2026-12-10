@@ -41,7 +41,18 @@ def console(tag: str) -> tuple[Console, object]:
     log = (LOG_DIR / f"{datetime.now():%Y%m%d_%H%M%S}_rkb2lan_{tag}.log").open("w", encoding="utf-8")
     c = Console("rkb2", "socket://127.0.0.1:7010", log, secret="\x00no-secret\x00")
     c.identify(serial_of("rkb2"))
+    use_dhcp_ip(c)
     return c, log
+
+
+def use_dhcp_ip(c: Console) -> None:
+    """rkb1 的 SanDisk 卡有 rkb-eth（192.168.62.1，發 DHCP）時，rkb2 會拿到 DHCP 位址（通常 .10）：
+    有 192.168.62.x 就沿用它，不必再跑 net（net 會讓 rkb1 的 eth0 脫離 NetworkManager，DHCP 也就停了）。"""
+    global IP2
+    d = kv(c.run("echo \"@@K ip=$(ip -4 -o addr show eth0 | grep -o '192\\.168\\.62\\.[0-9]*' | head -n 1)\"", 20))
+    if d.get("ip"):
+        IP2 = d["ip"]
+        print(f"rkb2 eth0 = {IP2}")
 
 
 def kv(out: str) -> dict[str, str]:
