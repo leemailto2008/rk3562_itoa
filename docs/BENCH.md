@@ -5,11 +5,13 @@
 | 暱稱 | 串口 | 串口 hub（我／Andrew） | adb | 開機設定 | 平常用途 |
 |---|---|---|---|---|---|
 | rkb1 | COM4（FTDI，115200） | 7000 ／ 7001 | Type-C J3 接電腦 | Config7（ADC 681） | 製卡（USB 讀卡機）、量測 |
-| rkb2 | COM17（CH343，115200） | 7010 ／ 7011 | 沒接 Type-C；經 rkb1＋LAN | Config7／Config8 可切（Config8 ADC 829） | 開機驗證、Config8 |
+| rkb2 | COM17（CH343，115200） | 7010 ／ 7011 | 沒接 Type-C；經 rkb1＋LAN | **平常放 Config8**（ADC 829；可切回 Config7） | 照產品方式直接從 SD 開機，測卡 |
 
 - 用 CPU serial 認板子（`scripts/board_id.py`），不要用 COM 號碼，也不要用卡（卡會換板子）。序號在本機的 `boards.json`。
 - 兩塊板子的 eMMC 都是原廠 Android 13，**不寫**。
 - Debian 下：eMMC = `mmcblk0`、TF 卡 = `mmcblk1`；Android 下：TF 卡 = `mmcblk0`、eMMC = `mmcblk2`。工具一律用控制器位址分辨（TF 卡 `ff880000`、eMMC `ff870000`）。
+- rkb2 卡槽要把卡**壓到底**才偵測得到：沒偵測到時 SPL 印 `MMC: no card present`（Config7），Config8 則串口完全沒輸出（BootROM 進 MaskROM）。
+- rkb1 的 usbmount 已永久關閉（12-10），卡插進讀卡機不會被自動掛載；要恢復用 `systemctl unmask usbmount@.service`。
 - rkb2 的串口轉接器跟著板子斷電消失，hub 會自動重開；開 hub 時加 `--wait-port` 才錄得到上電第一行。
 
 ## 串口
