@@ -58,5 +58,5 @@ Config8（直接 SD）：BootROM → 卡上第 64 磁區（DDR v1.09 + 卡上 SP
 2. 2 號卡第 0 級加溫測試：Andrew 指示先擱置，要做時他再說。
 3. 三張卡交給 Andrew 插到 F103-AN，讓 cosim 唯讀確認卡上韌體版本。
 4. Config8 不插卡上電，確認停在 USB MaskROM（救援路徑）；ADC 調回 796 附近後再開一次。
-5. 若需要從卡上系統存取 eMMC：卡上 DT 補 eMMC pinctrl。
+5. 若需要從卡上系統存取 eMMC：卡上 DT 補 eMMC pinctrl。修法、驗證步驟、風險與 ADC 跳線電阻建議已擬好：[reports/025](reports/025_claude_to_andrew_config8_emmc_dt_adc.md)（還沒動手）。
 6. `kmsg_logger.py` 在 mmc 除錯訊息全開時會漏記錄，待改。

@@ -600,6 +600,8 @@ cosim 的建議（note 3255 第 5 節）：
 - 卡上 kernel 的 DT 裡，eMMC 節點 `mmc@ff870000` 沒有 `pinctrl`（SD 的 `mmc@ff880000` 有）。kernel 不會自己把這些腳位切成 eMMC 功能，靠的是開機程式先設好：Config7 時 BootROM 讀過 eMMC，所以有設；Config8 時 BootROM 沒碰 eMMC。這段因果是推論，腳位暫存器沒有讀。
 - 影響：直接 SD 開機時，卡上的系統不能讀寫 eMMC（eMMC 上的 Android 反而不會被誤寫）。如果之後要用卡上的系統存取或燒錄 eMMC，卡上的 DT 要補 eMMC 的 pinctrl，這時 SD 映像才需要改。
 
+- **12-10 下午補充**：Config8 時 Linux 看不到 eMMC 的 DT 修法（擬案），以及 ADC 829 的跳線電阻建議，另寫在 `to_andrew/025_claude_to_andrew_config8_emmc_dt_adc.md`。
+
 ### 23.7 1 號卡修正版 FW：重新製卡後在 rkb2 正常（12-10 11:3x）
 - 製卡：rkb1 讀卡器，和 3 號卡同一份映像（50 MHz＋0°），讀回 sha256 相符，`BOOTCARD_OK`。標籤 `newfw_card1 delay_level=0 fw=fix_5a2d982b`。
 - rkb2、Config8 直接開機：rootfs 掛載與第一筆寫入正常（09:57 那張就是在這一步失敗）。SCR 和 3 號卡相同（支援 CMD23）。
