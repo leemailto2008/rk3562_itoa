@@ -55,7 +55,7 @@ Config8（直接 SD）：BootROM → 卡上第 64 磁區（DDR v1.09 + 卡上 SP
 ## 4. 還沒做的事
 
 1. 3 號卡 12-10 在 rkb2 執行中被拔出、rootfs 受損，已重新製卡；下次開機補標籤。
-2. 2 號卡第 0 級加溫後重掃（加溫方法等 Andrew 決定）。
+2. 2 號卡第 0 級加溫測試：Andrew 指示先擱置，要做時他再說。
 3. 三張卡交給 Andrew 插到 F103-AN，讓 cosim 唯讀確認卡上韌體版本。
 4. Config8 不插卡上電，確認停在 USB MaskROM（救援路徑）；ADC 調回 796 附近後再開一次。
 5. 若需要從卡上系統存取 eMMC：卡上 DT 補 eMMC pinctrl。
