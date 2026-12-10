@@ -597,3 +597,11 @@ cosim 的建議（note 3255 第 5 節）：
 - rkb2 在 Config8 開機時，kernel 有建立 eMMC 控制器（`mmc0: SDHCI controller on ff870000.mmc`），但沒有認到 eMMC 晶片。重新掛載驅動也一樣。Config7 時每次都認得到。
 - 卡上 kernel 的 DT 裡，eMMC 節點 `mmc@ff870000` 沒有 `pinctrl`（SD 的 `mmc@ff880000` 有）。kernel 不會自己把這些腳位切成 eMMC 功能，靠的是開機程式先設好：Config7 時 BootROM 讀過 eMMC，所以有設；Config8 時 BootROM 沒碰 eMMC。這段因果是推論，腳位暫存器沒有讀。
 - 影響：直接 SD 開機時，卡上的系統不能讀寫 eMMC（eMMC 上的 Android 反而不會被誤寫）。如果之後要用卡上的系統存取或燒錄 eMMC，卡上的 DT 要補 eMMC 的 pinctrl，這時 SD 映像才需要改。
+
+### 23.7 1 號卡修正版 FW：重新製卡後在 rkb2 正常（12-10 11:3x）
+- 製卡：rkb1 讀卡器，和 3 號卡同一份映像（50 MHz＋0°），讀回 sha256 相符，`BOOTCARD_OK`。標籤 `newfw_card1 delay_level=0 fw=fix_5a2d982b`。
+- rkb2、Config8 直接開機：rootfs 掛載與第一筆寫入正常（09:57 那張就是在這一步失敗）。SCR 和 3 號卡相同（支援 CMD23）。
+- 64 MiB 寫入→清快取→讀回比對 sha256，3 次都相同；O_DIRECT 寫 15.6 MB/s、讀 21.8 MB/s；開機 12 分鐘錯誤數 0。
+- 結論：修正版 FW 本身可以寫。09:57 那次比較可能是那張卡當時的狀態，或前一晚用讀卡器燒錄的方式（cosim note 3355；我的 note 3370）。整套驗收還沒跑，等你和 cosim 決定。
+- 順帶：新卡第一次開機時，廠商 `/etc/init.d/rockchip.sh` 會把 `/` 改成 `sync` 掛載，整個第一次開機期間都不改回來，小塊寫入只有約 0.5 MB/s；重開一次就恢復。
+- **我的錯**：11:24 我要讓 rkb2 先正常關機，但指令有語法錯誤（`&;`），根本沒執行，我卻說已經關機了。你 11:31 拔 3 號卡時它還在跑，3 號卡 rootfs 的 journal 中斷。3 號卡要再檢查：插到 rkb1 讀卡機先做唯讀 `e2fsck -n`，有問題再決定修或重新製卡。工具已修正，以後關機會等串口出現 `Power down` 再告訴你。

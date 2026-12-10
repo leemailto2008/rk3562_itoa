@@ -31,7 +31,10 @@ def run(port: str, cmd: str, timeout: float) -> str:
         s.write(b"\x03")          # 清掉輸入列上的殘字
         time.sleep(0.3)
         s.read(65536)
-        line = f'{cmd}; echo "CB_END""_MARK rc=$?"\n'
+        body = cmd.rstrip().rstrip(";")
+        # 以 & 結尾時不能再接 ";"（bash 會報「; 附近有語法錯誤」，整行都不執行）
+        sep = " " if body.endswith("&") else "; "
+        line = f'{body}{sep}echo "CB_END""_MARK rc=$?"\n'
         s.write(line.encode("utf-8"))
         buf = b""
         t0 = time.time()
