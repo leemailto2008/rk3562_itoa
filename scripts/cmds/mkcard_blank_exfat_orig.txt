@@ -1,0 +1,1 @@
+if [ "$(blkid -o value -s TYPE /dev/sda)" = exfat ] && [ ! -e /dev/sda1 ] && [ "$(cat /sys/block/sda/size)" = 124824576 ]; then rk_mkbootcard write --dev sda --confirm sda-124824576 --image /opt/rk_bootcard/stage2_debian11_sd_fixed.img.gz; else echo "PRECHECK_FAILED: sda is not the blank exFAT 59.5G card that was confirmed"; false; fi

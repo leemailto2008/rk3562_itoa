@@ -1,0 +1,3 @@
+systemctl is-active ssh; systemctl cat bootapp.service 2>/dev/null | grep -E "^(ExecStart|After|Requires)"
+journalctl -b -u bootapp --no-pager 2>/dev/null | tail -6
+journalctl -b -u ssh --no-pager 2>/dev/null | grep -iE "key|fail|listen" | tail -4

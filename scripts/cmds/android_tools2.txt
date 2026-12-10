@@ -1,0 +1,4 @@
+# 唯讀：確認傳檔所需工具
+which gzip gunzip zcat sm stty; busybox --list | grep -E '^(gunzip|zcat|rx|base64)$'
+sm list-volumes all
+df -h /data/local/tmp | tail -1

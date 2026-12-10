@@ -1,0 +1,8 @@
+# SD rootfs 擴到卡的一半 — B 段：寫 TF 卡 GPT（只動 mmcblk1；要先有 A 段的 /run/sdresize.ok）
+# Andrew 2026-12-07 指示「擴到整張卡一半」。p8 起點/type/unique GUID/name 不變，結尾 9404415 -> 31166463
+# 注意：指令字串不可出現連續的 f-i-q（FIQ debugger 陷阱）
+[ -f /run/sdresize.ok ] && { sgdisk -e /dev/mmcblk1 || { rm -f /run/sdresize.ok; echo B_E_FAIL; }; }
+[ -f /run/sdresize.ok ] && { sgdisk -d 8 -n 8:860160:31166463 -t 8:0FC63DAF-8483-4772-8E79-3D69D8477DE4 -c 8:rootfs -u 8:614E0000-5344-4B53-8000-1D28000054A9 /dev/mmcblk1 || { rm -f /run/sdresize.ok; echo B_N_FAIL; }; }
+I=$(sgdisk -i 8 /dev/mmcblk1); echo "$I"; echo "$I" | grep -q 'unique GUID: 614E0000-5344-4B53-8000-1D28000054A9' && echo "$I" | grep -q 'First sector: 860160 ' && echo "$I" | grep -q 'Last sector: 31166463 ' && echo "$I" | grep -q "name: 'rootfs'" && echo "$I" | grep -q 'GUID code: 0FC63DAF-8483-4772-8E79-3D69D8477DE4' && echo B_P8_OK || { rm -f /run/sdresize.ok; echo B_P8_FAIL; }
+diff <(sfdisk -d /dev/mmcblk1 2>/dev/null | grep '^/dev/mmcblk1p[1-7] ') <(grep '^/dev/mmcblk1p[1-7] ' /root/sd_ptable_before_resize_20261207.sfdisk) && echo B_P1_P7_UNCHANGED || { rm -f /run/sdresize.ok; echo B_P1_P7_CHANGED; }
+sgdisk -v /dev/mmcblk1; sfdisk -d /dev/mmcblk1 | head -7; cat /run/sdresize.ok 2>/dev/null || echo B_FLAG_GONE

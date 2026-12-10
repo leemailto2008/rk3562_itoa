@@ -1,0 +1,5 @@
+# 讀 TF 卡 misc 分區 +2048 的 A/B metadata（\0AB0），全部唯讀
+# 注意：指令字串不可出現連續的 f-i-q（FIQ debugger 陷阱）
+readlink -f /dev/block/by-name/misc; readlink -f /sys/block/mmcblk1/device
+M=$(readlink -f /dev/block/by-name/misc); case "$M" in /dev/mmcblk1p*) dd if=$M bs=1 skip=2048 count=32 2>/dev/null | od -A d -t x1;; *) echo "MISC_NOT_ON_SD $M";; esac
+grep ' / ' /proc/mounts; systemctl is-enabled evdev-rce.service; systemctl show evdev-rce.service -p NRestarts

@@ -1,0 +1,4 @@
+readlink /sys/class/net/wlan0/device/driver; cat /sys/class/net/wlan0/device/uevent 2>/dev/null | head -5
+cmd wifi start-scan; sleep 8; cmd wifi list-scan-results 2>/dev/null | awk 'NR>1{f=$2;r=$3; b=(f>4900)?"5G":"2G"; n[b]++; if(!(b in m)||r>m[b])m[b]=r} END{for(b in n) print b, "count="n[b], "bestRSSI="m[b]}' ##timeout=30
+dumpsys wifi 2>/dev/null | grep -iE 'is5GHzBandSupported|5ghz.*support|isBand.*Supported|mIs5GhzBandSupported' | head -5 ##timeout=30
+cmd wifi get-country-code 2>&1 | head -2

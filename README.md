@@ -1,93 +1,56 @@
-# rk3562_itoa
+# rk3562_itoa — PET-RK3562-P04 TF 卡開機（Plan 1）工作區
 
+Claude（rk）在 RK3562 專案的工作區：工具、腳本、分析筆記與報告快照。
+板子是廣州佩特科技 **PET-RK3562-P04**（RK3562 四核 A53、2 GB LPDDR4、16 GB eMMC、1 個 TF 卡槽），
+目標是**從 TF 卡開機跑 Debian**，並把 MYTEK 自家 SD 卡調到在這塊板子上穩定運作。
 
+> 這個 repo 是公開的：不放板子序號、MAC、eMMC CID、WiFi 名稱與密碼、原始 log、映像檔和原廠文件。
+> 板子識別資料放在本機的 `boards.json`（格式見 `boards.example.json`），文件快照由 `scripts/sync_docs.py` 遮蔽後產生。
 
-## Getting started
+## 從這裡開始讀
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+| 文件 | 內容 |
+|---|---|
+| [docs/STATUS.md](docs/STATUS.md) | **目前進度總整理**（2026-12-10）：結論、數字、還沒做的事 |
+| [docs/BENCH.md](docs/BENCH.md) | 測試平台：兩塊板子、串口 hub、adb、LAN、遠端連線 |
+| [docs/TOOLS.md](docs/TOOLS.md) | 所有工具與腳本：用途、跑在哪裡、會不會寫東西 |
+| [notes/boot_setting.md](notes/boot_setting.md) | 開機鏈（BootROM → SPL → U-Boot → kernel）各層的決定點，附 TRM／電路圖頁碼 |
+| [docs/reports/](docs/reports/) | 給 Andrew 的報告快照（013～024；024 是 MYTEK 卡與 Config8 的完整紀錄） |
+| [docs/shared/](docs/shared/) | 共用文件快照：Plan 1 進度表、製卡工具 SOP、取樣相位掃描說明、交接協定 |
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+## 目錄
 
 ```
-cd existing_repo
-git remote add origin http://gitlab.mytekcentral.com:8081/andrew.lee/rk3562_itoa.git
-git branch -M main
-git push -uf origin main
+README.md            本檔
+boards.example.json  板子登記表範例（實際的 boards.json 不進 git）
+CLAUDE.md, .claude/  Claude 的工作規則（硬體查證、燒錄安全、交接協定）
+docs/                整理過的文件與快照
+notes/               技術筆記（開機鏈、板上寫卡方案）
+scripts/             在電腦（Windows）上跑的工具：串口、adb、量測流程、映像檢查、文件同步
+tools/               放到板子上跑的工具：製卡、開機資訊、SD 時序量測、kernel 記錄
 ```
 
-## Integrate with your tools
+## 最常用的幾個指令
 
-- [ ] [Set up project integrations](http://gitlab.mytekcentral.com:8081/andrew.lee/rk3562_itoa/-/settings/integrations)
+```sh
+# 板子上：這次是從哪裡開機的、開機設定（ADC）是哪一個 Config
+rk_bootinfo
 
-## Collaborate with your team
+# 電腦上：把串口 hub 的 log 整理成「每次開機一列」（SPL 是誰、從哪裡載 U-Boot、rootfs、I/O error、掉卡、panic）
+python scripts/boot_timeline.py logs/<日期>_hub_COM17_115200.log
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+# 電腦上：開兩塊板子的串口 hub（Andrew 用 PuTTY 看 7001／7011，我用 7000／7010）
+python scripts/serial_tcp_hub.py --port COM4
+python scripts/serial_tcp_hub.py --port COM17 --rw-port 7010 --ro-port 7011 --wait-port
 
-## Test and Deploy
+# 電腦上：rkb2 沒有 Type-C 時，經 rkb1 和 LAN 放檔案（Debian）或開 adb（Android）
+python scripts/rkb2_put.py <本機檔案> <rkb2 路徑> --mode 0755
+python scripts/rkb2_adb.py up
+```
 
-Use the built-in continuous integration in GitLab.
+## 安全規則（摘要，完整見 CLAUDE.md 與 .claude/rules/）
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- **板上 eMMC（原廠 Android）絕對不寫。** 寫卡前先確認目標是 TF 卡或 USB 讀卡機裡的卡。
+- 每次寫卡都要 Andrew 本人看過目標（裝置、容量、確認碼）並確認；`rk_mkbootcard` 要帶 `--confirm <確認碼>`。
+- 串口不要連續送出 f、i、q 三個字母：Rockchip 的 FIQ debugger 會把 console 切成 `debug>`。
+- 硬體結論要附 `doc_msic/` 裡的檔名與頁碼；沒有文件的推論要標明是推論。

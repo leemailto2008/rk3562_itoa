@@ -1,0 +1,3 @@
+# rkb1：收掉 WiFi 熱點 rkb-link（Andrew 2026-12-07 指示），刪除 TF 卡上的連線檔
+nmcli con down rkb-link; nmcli con delete rkb-link; echo "DEL_RC=$?"
+ls /etc/NetworkManager/system-connections/; iw dev wlan0 info | grep -E 'type|ssid'; nmcli -t -f DEVICE,STATE,CONNECTION dev | grep -E 'eth0|wlan0'; ip -br addr show eth0; sync

@@ -1,0 +1,6 @@
+# reboot 後驗收：A/B metadata、rootfs 掛載模式、evdev-rce、寫卡量、load；全部唯讀
+# 注意：指令字串不可出現連續的 f-i-q（FIQ debugger 陷阱）
+uptime; grep ' / ' /proc/mounts
+M=$(readlink -f /dev/block/by-name/misc); case "$M" in /dev/mmcblk1p*) echo "misc=$M"; dd if=$M bs=1 skip=2048 count=32 2>/dev/null | od -A d -t x1;; *) echo "MISC_NOT_ON_SD $M";; esac
+systemctl is-enabled evdev-rce.service; systemctl is-active evdev-rce.service; systemctl is-system-running
+awk '$3=="mmcblk1p8"{print "p8 sectors_written=" $10}' /proc/diskstats; sleep 20; awk '$3=="mmcblk1p8"{print "p8 sectors_written=" $10}' /proc/diskstats

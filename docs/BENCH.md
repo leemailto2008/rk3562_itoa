@@ -1,0 +1,47 @@
+# 測試平台（2026-12-10）
+
+## 兩塊板子
+
+| 暱稱 | 串口 | 串口 hub（我／Andrew） | adb | 開機設定 | 平常用途 |
+|---|---|---|---|---|---|
+| rkb1 | COM4（FTDI，115200） | 7000 ／ 7001 | Type-C J3 接電腦 | Config7（ADC 681） | 製卡（USB 讀卡機）、量測 |
+| rkb2 | COM17（CH343，115200） | 7010 ／ 7011 | 沒接 Type-C；經 rkb1＋LAN | Config7／Config8 可切（Config8 ADC 829） | 開機驗證、Config8 |
+
+- 用 CPU serial 認板子（`scripts/board_id.py`），不要用 COM 號碼，也不要用卡（卡會換板子）。序號在本機的 `boards.json`。
+- 兩塊板子的 eMMC 都是原廠 Android 13，**不寫**。
+- Debian 下：eMMC = `mmcblk0`、TF 卡 = `mmcblk1`；Android 下：TF 卡 = `mmcblk0`、eMMC = `mmcblk2`。工具一律用控制器位址分辨（TF 卡 `ff880000`、eMMC `ff870000`）。
+- rkb2 的串口轉接器跟著板子斷電消失，hub 會自動重開；開 hub 時加 `--wait-port` 才錄得到上電第一行。
+
+## 串口
+
+- 115200 8N1，UART0（`0xff210000`）；DDR、SPL、BL31、U-Boot、kernel 都印在這裡。
+- Debian 開機後是 root shell（`root@gzpeite`）；Android 是 `console:/ #`（ttyFIQ0）。
+- Android 的 kernel 訊息預設不印到串口（printk 1）。要看：`echo 7 > /proc/sys/kernel/printk`（重開後失效）。
+- **不要連續送出 f、i、q**：會切到 FIQ debugger。
+- 停在 U-Boot：U-Boot banner 出來後連送 Ctrl+C（`uboot_probe.py`）。
+
+## adb 與 LAN
+
+- rkb1 的 Type-C J3 接電腦就是 adb（root，Windows 11 自動裝驅動）；`tmp/adb_tools/adb/adb.exe`，約 15～25 MB/s。
+- 兩塊板子的網路孔直接對接（1000 Mbps）。rkb1 的 SanDisk 卡上有 NetworkManager 設定 `rkb-eth`：`192.168.62.1/24`，**會發 DHCP**，所以 rkb1 的網路孔不要接到公司網路。rkb2 拿到 `192.168.62.10`。
+- 電腦 → rkb2：
+  - Debian：串口下指令，檔案用 `scripts/rkb2_put.py`（經 rkb1 的臨時 HTTP）。
+  - Android：`scripts/rkb2_adb.py up`（rkb2 開 TCP adb → rkb1 adb forward 2222→22 → ssh -L 15555 → `adb connect 127.0.0.1:15555`）。rkb2 每次重開要重跑。
+- WiFi（RTL8723DS，只有 2.4 GHz）兩塊板子都像是沒接天線，不能用。
+
+## 卡
+
+| 卡 | 說明 |
+|---|---|
+| SanDisk 32G（SDHC） | 參考卡，任何設定都正常；平常在 rkb1 卡槽，帶 `rkb-eth` 與電腦的 ssh 公鑰 |
+| MYTEK 1、2、3 號（59.5 GB SDXC） | cosim 的卡韌體測試卡；2、3 號是第 0 級最終版；1 號是修正版 FW（12-10） |
+
+- 卡分不出彼此（CID 相同）：用卡上 `/etc/rk_bootcard_info` 的 `made_at` 和 `card_label=` 那一行。
+- 做好的開機卡和本機開機卡的分區名稱、PARTUUID 相同：**讀卡機裡有開機卡時不要重開 rkb1**。
+- 卡要先插緊再上電。上電後才插卡，SPL 會直接改從 eMMC 開。
+
+## 救援
+
+- Config8 沒卡或卡壞 → 停在 USB MaskROM → 斷電切回 Config7。
+- 卡上 U-Boot 壞掉（Config7）→ eMMC 的 SPL 先重試 14 次（約 1.5 分鐘）再開 eMMC 的 Android。
+- 按住 SW1 上電進 MaskROM，用 RKDevTool 燒原廠映像（手冊有流程，本板還沒實際走過）。

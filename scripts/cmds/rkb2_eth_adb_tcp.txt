@@ -1,0 +1,3 @@
+# rkb2 (Android)：確認 eth0 從 rkb1 拿到 IP，再開網路版 adb（setprop 只在記憶體，不寫 eMMC，重開機失效）
+ip -br addr show eth0; ip route get 192.168.62.1 2>&1 | head -2; ping -c 3 -W 2 192.168.62.1 | tail -2
+setprop service.adb.tcp.port 5555; stop adbd; start adbd; sleep 2; echo "adb_tcp=$(getprop service.adb.tcp.port) persist=$(getprop persist.adb.tcp.port)"; netstat -ltn 2>/dev/null | grep 5555

@@ -1,0 +1,4 @@
+# rkb2 (Android) 看得到 rkb1 的熱點嗎：掃描 + 連線狀態（不改設定）
+cmd wifi start-scan; sleep 8; cmd wifi list-scan-results | head -20
+cmd wifi list-networks; cmd wifi status | head -12
+logcat -d -t 400 | grep -i -E 'rkb-link|wpa_supplicant.*(wlan0|CTRL-EVENT)|WifiConnectivityManager|AUTH|ASSOC' | tail -25

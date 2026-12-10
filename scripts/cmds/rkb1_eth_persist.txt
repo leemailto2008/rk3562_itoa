@@ -1,0 +1,4 @@
+# rkb1：把記憶體中的 rkb-eth 連線存進 TF 卡（Andrew 2026-12-07 同意），重開機後自動生效
+nmcli con mod rkb-eth connection.autoconnect yes connection.autoconnect-priority 10; echo "MOD_RC=$?"
+ls -la /etc/NetworkManager/system-connections/; grep -v -E '^(uuid|timestamp)=' /etc/NetworkManager/system-connections/rkb-eth.nmconnection
+nmcli -t -f NAME,TYPE,AUTOCONNECT,AUTOCONNECT-PRIORITY,DEVICE con show; sync

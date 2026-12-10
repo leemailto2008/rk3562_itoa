@@ -1,0 +1,4 @@
+# rkb1：製卡工具前置調查（全部唯讀）
+lsblk -d -o NAME,SIZE,TYPE,TRAN,RM,VENDOR,MODEL,SERIAL 2>/dev/null; lsusb 2>/dev/null | grep -v -i 'root hub'
+for t in gunzip gzip dd sha256sum sgdisk sfdisk partx partprobe e2fsck resize2fs lsblk blockdev udevadm base64 pv rsync udisksctl; do printf '%s=%s ' $t "$(command -v $t >/dev/null && echo y || echo NO)"; done; echo
+df -h --output=avail,target / /tmp; systemctl is-active udisks2 2>/dev/null; pgrep -a -f 'thunar|pcmanfm|gvfs-udisks|udiskie' | cut -c1-100

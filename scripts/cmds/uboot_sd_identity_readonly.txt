@@ -1,0 +1,6 @@
+mmc list
+mmc dev 1
+mmc info
+mmc dev 0
+mmc info
+mmc dev 1

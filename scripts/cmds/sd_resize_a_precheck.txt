@@ -1,0 +1,8 @@
+# SD rootfs 擴到卡的一半 — A 段：身分檢查 + 備份分區表（只讀 TF 卡；備份檔寫在 tmpfs /run 和 /root）
+# Andrew 2026-12-07 指示「擴到整張卡一半」。目標 p8 = 860160..31166463（30306304 sectors，14.45 GiB）
+# 注意：指令字串不可出現連續的 f-i-q（FIQ debugger 陷阱）
+rm -f /run/sdresize.ok; [ "$(readlink -f /sys/block/mmcblk1/device)" = /sys/devices/platform/ff880000.mmc/mmc_host/mmc1/mmc1:aaaa ] && [ "$(cat /sys/block/mmcblk1/size)" = 62333952 ] && [ "$(cat /sys/block/mmcblk1/mmcblk1p8/start)" = 860160 ] && [ "$(cat /sys/block/mmcblk1/mmcblk1p8/size)" = 8544256 ] && [ "$(mountpoint -d /)" = "$(cat /sys/block/mmcblk1/mmcblk1p8/dev)" ] && echo A_IDENTITY_OK > /run/sdresize.ok; cat /run/sdresize.ok 2>/dev/null || echo A_IDENTITY_FAIL
+tune2fs -l /dev/mmcblk1p8 | grep -E 'features|Reserved GDT|Block count|Block size|Filesystem state'
+sgdisk -i 8 /dev/mmcblk1
+[ -f /run/sdresize.ok ] && sgdisk --backup=/root/sd_gpt_before_resize_20261207.bin /dev/mmcblk1 && sfdisk -d /dev/mmcblk1 > /root/sd_ptable_before_resize_20261207.sfdisk && ls -l /root/sd_gpt_before_resize_20261207.bin /root/sd_ptable_before_resize_20261207.sfdisk
+which partx resizepart

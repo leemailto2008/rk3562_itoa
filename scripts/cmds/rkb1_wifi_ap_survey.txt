@@ -1,0 +1,5 @@
+# rkb1 (Debian) WiFi 能否當熱點 / P2P：全部唯讀
+nmcli -f GENERAL.DEVICE,GENERAL.STATE,WIFI-PROPERTIES dev show wlan0
+which iw hostapd dnsmasq wpa_supplicant wpa_cli socat nc ncat; rfkill list 2>/dev/null
+iw list 2>/dev/null | sed -n '/Supported interface modes/,/Band 1/p' | head -14; iw list 2>/dev/null | grep -A6 'valid interface combinations'
+iw dev 2>/dev/null | grep -E 'Interface|type|addr'

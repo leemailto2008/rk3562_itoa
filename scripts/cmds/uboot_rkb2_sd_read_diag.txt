@@ -1,0 +1,11 @@
+# rkb2：停在 TF 卡上的 U-Boot，低速唯讀讀取 kernel 出錯的位置（不寫任何東西）
+mmc dev 1
+mmc info
+mmc read ${scriptaddr} 0xD2002 2
+md.b 0x00c00038 2
+mmc read ${scriptaddr} 0x770ABDB 8
+mmc read ${scriptaddr} 0x770ABFF 1
+md.b ${scriptaddr} 8
+mmc read ${scriptaddr} 0x1000000 0x800
+mmc read ${scriptaddr} 0x3000000 0x800
+mmc read ${scriptaddr} 0x3B00000 0x800

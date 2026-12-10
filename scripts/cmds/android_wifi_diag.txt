@@ -1,0 +1,5 @@
+cmd wifi status 2>&1 | grep -iE 'connected|SSID|RSSI|Link speed|Frequency' | head -6 ##timeout=20
+cmd wifi start-scan; sleep 6; cmd wifi list-scan-results 2>&1 | grep -iE 'BSSID|My_|PEITE' | head -20 ##timeout=30
+cmd wifi list-networks 2>&1 | head -5 ##timeout=20
+logcat -d -b main,system -t 400 2>/dev/null | grep -iE 'WifiClientModeImpl|SupplicantStaIfaceHal|ASSOC|AUTH|4WAY|WRONG_KEY|DISCONNECT|CTRL-EVENT' | tail -25 ##timeout=30
+ip -o -4 addr show wlan0

@@ -1,0 +1,1 @@
+ping -c 1 -W 2 192.168.62.1 > /dev/null && echo "@@U link=ok" || echo "@@U link=DOWN"; wget -q -T 10 -O /root/sd_overnight.sh.new http://192.168.62.1:8000/sd_overnight.sh; echo "@@U wget_rc=$? sha=$(sha256sum /root/sd_overnight.sh.new | cut -c1-64) marker=$(grep -c __NEVER_MATCH__ /root/sd_overnight.sh.new)"; bash -n /root/sd_overnight.sh.new && echo "@@U syntax=ok"

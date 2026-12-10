@@ -1,0 +1,9 @@
+# rkb1 U-Boot：把 boot 分區的 FIT 載進記憶體並跑到「裝置樹就緒」（只讀卡、只動記憶體）
+mmc dev 1
+mmc read 0x60000000 0x8000 0x14000
+bootm start 0x60000000
+bootm loados
+bootm ramdisk
+bootm fdt
+fdt get value mf /mmc@ff880000 bus-width; printenv mf fdtaddr fdt_addr_r
+fdt list /mmc@ff880000

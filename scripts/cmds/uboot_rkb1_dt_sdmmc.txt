@@ -1,0 +1,4 @@
+# rkb1 U-Boot：印出 kernel 裝置樹的 TF 卡節點（唯讀）
+printenv fdtcontroladdr
+fdt addr ${fdtcontroladdr}
+fdt print /mmc@ff880000

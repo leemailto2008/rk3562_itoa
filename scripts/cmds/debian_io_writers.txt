@@ -1,0 +1,5 @@
+# 找出持續寫 TF 卡的程序：各程序累計 write_bytes（自程序啟動起），全部唯讀
+# 注意：指令字串不可出現連續的 f-i-q（FIQ debugger 陷阱）
+uptime
+for p in /proc/[0-9]*; do w=$(awk '/^write_bytes/{print $2}' $p/io 2>/dev/null); [ -n "$w" ] && echo "$w ${p#/proc/} $(cat $p/comm 2>/dev/null)"; done | sort -rn | head -10
+cat /proc/sys/vm/dirty_expire_centisecs /proc/sys/vm/dirty_writeback_centisecs; grep ' / ' /proc/mounts

@@ -1,0 +1,4 @@
+# rkb2 (原廠 Android) WiFi 現況：全部唯讀，不改設定
+echo "wifi_on=$(settings get global wifi_on) airplane=$(settings get global airplane_mode_on)"; cmd wifi status 2>&1 | head -8
+ls /sys/class/net/; cat /sys/class/net/wlan0/address; lsmod 2>/dev/null | head -5
+cmd wifi list-scan-results 2>&1 | head -12

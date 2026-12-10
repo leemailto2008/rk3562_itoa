@@ -1,0 +1,11 @@
+# Stage 2 Debian 驗收（唯讀；dmesg -n 1 只調整 console 等級）
+dmesg -n 1
+cat /proc/cmdline
+uname -a; head -2 /etc/os-release
+lsblk -o NAME,SIZE,TYPE,MOUNTPOINT,PARTLABEL
+findmnt -rno SOURCE,TARGET,FSTYPE | grep -E 'mmcblk|/dev/root'
+grep -E '^/dev/mmcblk0' /proc/mounts || echo NO_EMMC_MOUNTS
+ls -l /dev/block/by-name/
+systemctl is-system-running; systemctl --failed --no-legend
+od -A d -t x1 -N 32 -j 2048 /dev/disk/by-partlabel/misc
+ls -la /gzpeite/ 2>&1 | head -5

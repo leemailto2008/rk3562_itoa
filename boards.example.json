@@ -1,0 +1,25 @@
+{
+  "_comment": "複製成 boards.json 後填入實際值（boards.json 不進 git）。比對 key 是 cpu_serial（/proc/cpuinfo 的 Serial，也是 adb serial）。用 scripts/board_id.py --register <暱稱> 登記。",
+  "boards": [
+    {
+      "nickname": "rkb1",
+      "desc": "PET-RK3562-P04 #1（COM4，TF 卡、製卡）",
+      "cpu_serial": "0123456789abcdef",
+      "emmc_cid": "<eMMC CID>",
+      "eth0_mac": "00:00:00:00:00:01",
+      "wlan0_mac": "00:00:00:00:00:02",
+      "registered": "2026-12-07",
+      "note": ""
+    },
+    {
+      "nickname": "rkb2",
+      "desc": "PET-RK3562-P04 #2（COM17，Config7/Config8 可切）",
+      "cpu_serial": "fedcba9876543210",
+      "emmc_cid": "<eMMC CID>",
+      "eth0_mac": "00:00:00:00:00:03",
+      "wlan0_mac": "00:00:00:00:00:04",
+      "registered": "2026-12-07",
+      "note": ""
+    }
+  ]
+}

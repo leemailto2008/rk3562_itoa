@@ -1,0 +1,9 @@
+# rkb2 U-Boot：續讀卡尾與中段（唯讀）
+mmc read ${scriptaddr} 0x770ABDB 8
+mmc read ${scriptaddr} 0x770ABFF 1
+md.b ${scriptaddr} 8
+mmc read ${scriptaddr} 0x1000000 0x800
+mmc read ${scriptaddr} 0x3000000 0x800
+mmc read ${scriptaddr} 0x3B00000 0x800
+mmc read ${scriptaddr} 0x5000000 0x800
+mmc read ${scriptaddr} 0x7000000 0x800

@@ -1,0 +1,12 @@
+# U-Boot 唯讀診斷（不含任何 write/erase/saveenv）
+version
+mmc list
+mmc dev 1  ##timeout=10
+mmc info
+part list mmc 1
+mmc dev 0  ##timeout=10
+mmc info
+rkimgtest mmc 1; echo rkimgtest_mmc1_rc=$?
+rkimgtest mmc 0; echo rkimgtest_mmc0_rc=$?
+printenv  ##timeout=20
+help  ##timeout=20

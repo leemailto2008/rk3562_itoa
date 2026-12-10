@@ -1,0 +1,8 @@
+# rkb1 U-Boot：看有哪些指令與開機流程（唯讀）
+printenv bootcmd
+printenv rkimg_bootdev
+printenv boot_targets
+help fdt
+help bootm
+help boot_fit
+help mmc

@@ -1,0 +1,2 @@
+cmd wifi forget-network 1 ##timeout=20
+cmd wifi list-networks 2>&1 | head -5 ##timeout=20

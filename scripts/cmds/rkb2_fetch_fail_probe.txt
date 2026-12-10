@@ -1,0 +1,1 @@
+cd /root/sdtest && wget -q -T 20 -O sd_fail_probe.sh.new http://192.168.62.1:8000/sd_fail_probe.sh; echo "@@R wget=$?"; sha256sum sd_fail_probe.sh.new | cut -c1-16 | sed 's/^/@@R sha=/'; bash -n sd_fail_probe.sh.new && \mv -f sd_fail_probe.sh.new sd_fail_probe.sh && echo "@@R installed"; sync

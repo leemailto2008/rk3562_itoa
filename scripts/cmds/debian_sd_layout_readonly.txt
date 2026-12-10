@@ -1,0 +1,7 @@
+# TF 卡（Debian 下 mmcblk1，ff880000）分區配置與 rootfs 使用量：全部唯讀，不用 parted（會詢問 Fix）
+# 注意：指令字串不可出現連續的 f-i-q（FIQ debugger 陷阱）
+readlink -f /sys/block/mmcblk1/device; cat /sys/block/mmcblk1/size
+for p in /sys/block/mmcblk1/mmcblk1p*; do echo "$(basename $p) start=$(cat $p/start) size=$(cat $p/size)"; done
+sfdisk -d /dev/mmcblk1 2>&1 | grep -v '^$'
+df -B1M --output=source,size,used,avail,pcent,target / /userdata /oem
+which sgdisk sfdisk resize2fs growpart parted e2fsck

@@ -1,0 +1,3 @@
+# rkb2 (Android)：忘掉 rkb-link 並把 WiFi 關回原本的狀態（Andrew 2026-12-07 指示）
+N=$(cmd wifi list-networks | grep rkb-link | head -1 | awk '{print $1}'); echo "net_id=$N"; [ -n "$N" ] && cmd wifi forget-network $N
+svc wifi disable; sleep 3; cmd wifi list-networks; echo "wifi_on=$(settings get global wifi_on)"; cmd wifi status | head -1; ip -br addr show eth0

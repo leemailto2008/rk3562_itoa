@@ -1,0 +1,4 @@
+# rkb1：放入電腦的 ssh 公鑰（Andrew 2026-12-07 同意；寫 TF 卡 /root/.ssh/authorized_keys），並確認連得到 rkb2
+ping -c 3 -W 2 192.168.62.10 | tail -2; timeout 3 bash -c '</dev/tcp/192.168.62.10/5555' && echo RKB2_ADB_PORT_OPEN; which adb ssh
+mkdir -p /root/.ssh && chmod 700 /root/.ssh && touch /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys
+grep -q 'AAAAC3NzaC1lZDI1NTE5AAAAIP2NVvnk0NV/Mfh1ZcQ3c3qSljPEc7hqVZ3INxCqSmtD' /root/.ssh/authorized_keys || echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP2NVvnk0NV/Mfh1ZcQ3c3qSljPEc7hqVZ3INxCqSmtD rkb-debug-pc' >> /root/.ssh/authorized_keys; wc -l /root/.ssh/authorized_keys; ssh-keygen -lf /root/.ssh/authorized_keys; ls -la /root/.ssh

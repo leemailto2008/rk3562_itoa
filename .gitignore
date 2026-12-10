@@ -1,0 +1,16 @@
+# 大檔、原始紀錄、映像、暫存（不進 git）
+logs/
+out/
+tmp/
+**/__pycache__/
+*.pyc
+*.bak
+
+# 板子識別資料與遮蔽清單（公開 repo，不放序號、MAC、CID、WiFi 名稱）
+boards.json
+private_terms.txt
+scripts/cmds/rkb2_wifi_connect_log.txt
+
+# 本機設定
+.mcp.json
+.claude/settings.local.json

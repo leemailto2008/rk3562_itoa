@@ -1,0 +1,6 @@
+# 唯讀資訊收集第 2 段（Android console）
+cat /proc/device-tree/model; echo; cat /proc/device-tree/compatible | tr '\0' ' '; echo
+cat /proc/consoles
+cat /proc/partitions
+ls -l /dev/block/by-name/ 2>/dev/null | head -40
+dmesg | grep -iE 'mmc|sdmmc|ff880000|ff870000' | tail -40

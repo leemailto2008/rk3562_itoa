@@ -1,0 +1,61 @@
+# 目前進度總整理（2026-12-10 中午）
+
+細節與原始數字在 [reports/024](reports/024_claude_to_andrew_mytek_sample_phase.md)（第 1～23 節）與 [shared/PLAN1_SD_BOOT.md](shared/PLAN1_SD_BOOT.md)。
+卡的量測討論在 GitLab `rk_dbg_ai_handshake_messages` issue #1（與 cosim：卡控制器韌體；dr：專案管理）。
+
+## 1. 一句話
+
+- **TF 卡開機可以用了**：Debian 11（kernel 5.10.209）從 TF 卡開機，兩塊板子都驗證過；eMMC 上的原廠 Android 13 完全沒動。
+- **直接 SD 開機（Config8）也通了**：rkb2 改了開機設定後，BootROM 直接執行卡上的第一階段程式，**SD 映像不用改**。
+- **MYTEK 卡**：根因是卡在 High-Speed 模式用下降緣送資料、延遲太長；cosim 改韌體後，**第 0 級（不開輸出選項）**定為最終版，2、3 號卡全部通過驗收。1 號卡的「修正版 FW」還在查。
+
+## 2. 開機（Plan 1）
+
+| 項目 | 狀態 |
+|---|---|
+| Stage 1：卡上只放 U-Boot，驗證 SPL 會先找 TF 卡 | 完成（12-04） |
+| Stage 2：完整 Debian 開機卡（板上寫卡，不拔卡） | 完成（12-07） |
+| 製卡工具 `rk_mkbootcard`（在 rkb1 上用 USB 讀卡機做卡） | 完成，1.3 版（12-10 起每張卡帶 `rk_bootinfo`） |
+| rkb2 開機設定 Config7／Config8 切換 | Andrew 改好（12-10），兩種都實測通過 |
+| 直接 SD 開機（Config8） | 通過：卡上 SPL 第一次被執行，`Bootdev(atags): mmc 1` → Debian |
+
+開機鏈（細節見 [notes/boot_setting.md](../notes/boot_setting.md)）：
+
+```
+Config7（原本）：BootROM → eMMC 第 64 磁區（DDR v1.09 + SPL v1.07）→ SPL 先找 TF 卡 → 卡上 U-Boot → 卡上 kernel／rootfs
+                 沒插卡：SPL 改載 eMMC 的 U-Boot → Android 13
+Config8（直接 SD）：BootROM → 卡上第 64 磁區（DDR v1.09 + 卡上 SPL）→ 卡上 U-Boot → 卡上 kernel／rootfs
+                 沒插卡或卡壞：停在 USB MaskROM（切回 Config7 恢復）
+```
+
+- DDR 初始化在 eMMC 與卡上是**同一份**（sha256 相同）；只有 SPL 不同。
+- 分辨從哪裡開：kernel cmdline 的 `androidboot.fwver` 有 `spl-v1.07` = eMMC 的 SPL；沒有 = 卡上的 SPL。`rk_bootinfo` 直接印出來。
+- ADC（`SARADC0_BOOT`）：Config7 實測 680～681（標稱 683）；rkb2 的 Config8 實測 829（標稱 796，下一格 Config9「Do Not Use」910），餘裕偏小，Andrew 自行調整。
+- **Config8 時 Linux 看不到 eMMC**：卡上 kernel 的 DT 裡 eMMC 節點沒有 pinctrl，腳位要靠 BootROM 讀過 eMMC 才會設好（推論，暫存器未讀）。要從卡上系統存取 eMMC 時，卡上 DT 要補 eMMC pinctrl。
+
+## 3. MYTEK 卡（59.5 GB SDXC，卡內控制器韌體由 cosim 負責）
+
+| 階段 | 結論 |
+|---|---|
+| 根因（12-07） | 卡在 HS 模式從下降緣送 DAT，輸出慢；host 50 MHz＋0° 取樣落在邊緣，Debian 開機 I/O error |
+| host 端繞道（12-07～08） | 50 MHz＋90° 取樣可用（過夜 8 h 47 min、664 GiB 零錯誤），但卡修好後不能並存，已不採用 |
+| 卡韌體選級 | 第 7 級（12-08）、第 4／5／6 級（12-09 上午）都有整段頻率全錯；**第 0 級不開選項 = 最終版**（12-09 下午） |
+| 2 號卡第 0 級 | 50 MHz 轉換區 8.25～9.50 ns；49.5～99 MHz 沒有全錯頻率；50 MHz＋0° 讀 4 GiB 零錯誤；不斷電重新初始化 3/3 |
+| 3 號卡第 0 級 | 8.00～9.00 ns；其他同 2 號卡；也已在 rkb2 用 Config8 直接開機 |
+| 開輸出選項（0r） | 第一筆寫入就 I/O error，淘汰 |
+| 1 號卡「修正版 FW」（12-10） | 09:57 在 rkb2 第一筆寫入（CMD23＋CMD25，8 個磁區）就失敗；12-10 重開卡後重新製卡中，結果待補 |
+
+驗收準則（cosim）：沒有全錯頻段；50 MHz 轉換區起點 ≥ 4.0 ns、終點 ≤ 13.0 ns；50 MHz＋0° 寫入讀回與讀 4 GiB 零錯誤；延遲遠小於時脈高電位時間。
+
+量測上學到的事：
+- 卡沒插緊時 kernel 會判成拔卡（`error -123`、`pre recovery failed`），rootfs 掛在被刪掉的舊磁碟上，之後所有程式都 EIO；這不是時序問題。`boot_timeline.py` 的「掉卡」欄就是在抓這個。
+- 冷開機後 40～75 秒內偶有單點失敗（2、3 號卡各一次），熱開機沒有；目前不當問題，溫度測試時一起看。
+
+## 4. 還沒做的事
+
+1. 1 號卡（修正版 FW）重新製卡後在 rkb2 開機，看第一筆寫入；失敗的話 cosim 出版本二分，或用 rkb2 Android＋熱插卡做單區塊／多區塊受控寫入。
+2. 2 號卡第 0 級加溫後重掃（加溫方法等 Andrew 決定）。
+3. 三張卡交給 Andrew 插到 F103-AN，讓 cosim 唯讀確認卡上韌體版本。
+4. Config8 不插卡上電，確認停在 USB MaskROM（救援路徑）；ADC 調回 796 附近後再開一次。
+5. 若需要從卡上系統存取 eMMC：卡上 DT 補 eMMC pinctrl。
+6. `kmsg_logger.py` 在 mmc 除錯訊息全開時會漏記錄，待改。

@@ -1,0 +1,2 @@
+wc -l /usr/local/sbin/boot_app.sh; grep -nE "mmcblk|by-name|dd |mount|mkfs|fsck|/dev/" /usr/local/sbin/boot_app.sh | head -10
+head -30 /usr/local/sbin/boot_app.sh

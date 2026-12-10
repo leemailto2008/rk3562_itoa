@@ -1,0 +1,6 @@
+# SD rootfs 擴到卡的一半 — C 段：通知 kernel p8 新大小，線上 (online) 擴大 ext4（只動 mmcblk1p8；不加 -f）
+# 注意：指令字串不可出現連續的 f-i-q（FIQ debugger 陷阱）
+[ -f /run/sdresize.ok ] && partx -u --nr 8 /dev/mmcblk1; echo "p8 start=$(cat /sys/block/mmcblk1/mmcblk1p8/start) size=$(cat /sys/block/mmcblk1/mmcblk1p8/size)"
+[ -f /run/sdresize.ok ] && [ "$(cat /sys/block/mmcblk1/mmcblk1p8/start)" = 860160 ] && [ "$(cat /sys/block/mmcblk1/mmcblk1p8/size)" = 30306304 ] && { resize2fs /dev/mmcblk1p8; echo "C_RESIZE2FS_RC=$?"; } || echo C_SKIPPED
+df -B1M --output=source,size,used,avail,pcent,target /; tune2fs -l /dev/mmcblk1p8 | grep -E 'Block count|Filesystem state|Reserved block count'; dmesg | grep 'EXT4-fs (mmcblk1p8)' | tail -3
+sync; rm -f /run/sdresize.ok; echo C_DONE

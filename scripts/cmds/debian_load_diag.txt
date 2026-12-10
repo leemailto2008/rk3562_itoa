@@ -1,0 +1,11 @@
+# Debian（TF 卡開機）load average 偏高診斷：全部唯讀，不寫任何磁碟
+# 注意：指令字串不可出現連續的 f-i-q（FIQ debugger 陷阱）
+cat /proc/loadavg; nproc
+ps -eo stat,pid,ppid,pcpu,pmem,etime,comm --sort=-pcpu | head -12
+echo "== D-state (uninterruptible) =="; ps -eo stat,pid,wchan:32,comm | awk 'NR==1 || $1 ~ /^D/'
+echo "== R-state =="; ps -eo stat,pid,pcpu,comm | awk 'NR==1 || $1 ~ /^R/'
+vmstat 1 3
+cat /proc/pressure/cpu /proc/pressure/io 2>/dev/null
+systemctl list-units --state=failed --no-pager --plain
+systemctl list-jobs --no-pager
+journalctl -b -p warning --no-pager | tail -15

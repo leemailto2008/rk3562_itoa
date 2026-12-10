@@ -1,0 +1,9 @@
+# Android 端準備（不含 WiFi 密碼）
+id; getenforce; getprop ro.build.version.release; getprop ro.adb.secure
+mkdir -p /dev/rk && chmod 700 /dev/rk && grep ' /dev ' /proc/mounts
+ip -o link | cut -d: -f2 | tr -d ' ' | tr '\n' ' '; echo
+nc --help 2>&1 | head -12
+sm list-volumes all
+cmd wifi set-wifi-enabled enabled ##timeout=20
+sleep 5; cmd wifi status 2>&1 | head -8 ##timeout=20
+ip -o addr show wlan0 2>&1

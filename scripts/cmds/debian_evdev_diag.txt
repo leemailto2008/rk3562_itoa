@@ -1,0 +1,8 @@
+# evdev-rce.service 每 3 秒失敗重啟 + 持續寫卡量：全部唯讀，不寫任何磁碟
+# 注意：指令字串不可出現連續的 f-i-q（FIQ debugger 陷阱）
+systemctl cat evdev-rce.service --no-pager
+systemctl show evdev-rce.service -p NRestarts -p Restart -p RestartUSec -p ExecMainStatus --no-pager
+journalctl -u evdev-rce.service -b --no-pager -o cat | grep -v 'Failed with result' | tail -8
+df -h / /var/log; du -sh /var/log; journalctl --disk-usage
+ls -la --sort=size /var/log | head -8
+awk '$3=="mmcblk1p8"{print "p8 sectors_written=" $10}' /proc/diskstats; sleep 20; awk '$3=="mmcblk1p8"{print "p8 sectors_written=" $10}' /proc/diskstats

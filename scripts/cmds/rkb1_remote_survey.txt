@@ -1,0 +1,5 @@
+# rkb1 (Debian) 遠端除錯現況：全部唯讀
+ip -br addr
+systemctl is-active ssh; grep -E '^[ ]*(PermitRootLogin|PasswordAuthentication|PubkeyAuthentication|Port) ' /etc/ssh/sshd_config; ls /etc/ssh/sshd_config.d/ 2>/dev/null; ls -la /root/.ssh 2>/dev/null; passwd -S root
+ls /sys/class/udc; cat /sys/class/udc/*/state; ls /sys/kernel/config/usb_gadget/*/functions 2>/dev/null; systemctl is-active usbdevice 2>/dev/null; pgrep -a adbd
+ls /etc/NetworkManager/system-connections/ 2>/dev/null; nmcli -t -f DEVICE,TYPE,STATE dev 2>/dev/null

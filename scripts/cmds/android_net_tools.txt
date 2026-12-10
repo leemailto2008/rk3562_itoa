@@ -1,0 +1,6 @@
+# 唯讀：網路狀態與可用傳輸工具
+ip -4 addr | grep -E 'inet |^[0-9]'
+ip route
+which nc netcat wget curl base64 xxd od dd sha256sum md5sum busybox toybox
+ls /mnt/media_rw/ /storage/ 2>/dev/null; mount | grep -E 'mmcblk0|media_rw|vfat'
+cat /sys/block/mmcblk0/device/name /sys/block/mmcblk0/device/type /sys/block/mmcblk0/size /sys/block/mmcblk2/device/type /sys/block/mmcblk2/size

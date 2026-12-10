@@ -1,0 +1,18 @@
+# Stage 1：把 GPT + IDB + U-Boot FIT 寫進 TF 卡 (mmcblk0)。eMMC = mmcblk2，絕不寫入。
+# 防呆函式：mmcblk0 必須是 SD / SD32G / 62333952 sectors
+g() { [ "$(cat /sys/block/mmcblk0/device/type)" = SD ] && [ "$(cat /sys/block/mmcblk0/device/name)" = SD32G ] && [ "$(cat /sys/block/mmcblk0/size)" = 62333952 ] && [ "$(cat /sys/block/mmcblk2/device/type)" = MMC ]; }
+g && echo GUARD_OK || echo GUARD_FAIL
+cd /data/local/tmp && gunzip -f head.bin.gz fit.bin.gz tail.bin.gz && sha256sum head.bin fit.bin tail.bin  ##timeout=30
+# 預期 head=29660e2d… fit=83cae718… tail=27ac8760…
+sm unmount public:179,96; sleep 2; mount | grep -c 'public:179,96'  ##timeout=30
+g && dd if=/dev/zero of=/dev/block/mmcblk0 bs=1048576 count=80 conv=fsync && echo ZERO_HEAD_OK || echo GUARD_FAIL  ##timeout=120
+g && dd if=/dev/zero of=/dev/block/mmcblk0 bs=512 seek=62331904 count=2048 conv=fsync && echo ZERO_TAIL_OK || echo GUARD_FAIL  ##timeout=60
+g && dd if=head.bin of=/dev/block/mmcblk0 bs=512 seek=0 conv=fsync,notrunc && echo W_HEAD_OK || echo GUARD_FAIL  ##timeout=60
+g && dd if=fit.bin of=/dev/block/mmcblk0 bs=512 seek=16384 conv=fsync,notrunc && echo W_FIT_OK || echo GUARD_FAIL  ##timeout=60
+g && dd if=tail.bin of=/dev/block/mmcblk0 bs=512 seek=62333919 conv=fsync,notrunc && echo W_TAIL_OK || echo GUARD_FAIL  ##timeout=60
+sync; echo 3 > /proc/sys/vm/drop_caches; blockdev --flushbufs /dev/block/mmcblk0; echo FLUSHED  ##timeout=30
+# 讀回驗證
+dd if=/dev/block/mmcblk0 bs=512 skip=0 count=676 2>/dev/null | sha256sum  ##timeout=30
+dd if=/dev/block/mmcblk0 bs=512 skip=16384 count=3453 2>/dev/null | sha256sum  ##timeout=30
+dd if=/dev/block/mmcblk0 bs=512 skip=62333919 count=33 2>/dev/null | sha256sum  ##timeout=30
+dd if=/dev/block/mmcblk0 bs=512 skip=24576 count=8192 2>/dev/null | sha256sum  ##timeout=30
