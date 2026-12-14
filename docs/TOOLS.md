@@ -11,6 +11,7 @@
 | `rk_bootinfo.sh` | 顯示 ADC 開機設定（Config）、BootROM／U-Boot／rootfs 各從哪裡來、兩個儲存裝置第 64 磁區有沒有開機程式、卡的標籤。Debian 與 Android 都能跑 | 唯讀 |
 | `rk_mkbootcard.sh` | 在 rkb1 上用 USB 讀卡機做開機卡：`list` 顯示確認碼 → `write --dev sdX --confirm <碼> --image …`；寫完讀回比對 sha256、擴充 rootfs、fstab 改 by-path、裝 `rk_bootinfo` | 卡 |
 | `rk_mkbootcard.sh check／repair`（1.5） | `check`：分區表、開機區（IDB／uboot／boot）和映像比對、讀取測試、檔案系統，最後一行 `CHECK_RESULT=OK／FIX／REMAKE`。`repair --confirm <碼>`：寫回開機區、fsck；`--allow-remake` 時整張重做 | check 唯讀；repair 寫卡 |
+| `rk_mkbootcard.sh setboot`（1.6） | 只換讀卡機裡那張卡的 boot 分區（例如 `/opt/rk_bootcard/uhs/boot_uhs_100m.bin`），寫完讀回比對；還原寫 `boot_std.bin`。`check` 把 `uhs/SHA256SUMS` 裡的 boot 當已知變體 | 卡（boot 分區） |
 | `sd_fx6_check.sh` | 卡槽卡的模式（ios、vccio_sd、IO_VSEL0）、O_DIRECT 讀 2 GiB ×3、讀前後 kernel 錯誤數（cosim note 3657 第 1～3 項） | 唯讀 |
 | `rk_sdwrite.sh` | 早期的板上寫卡工具（Android／Debian 皆可），現在由 `rk_mkbootcard` 取代 | 卡 |
 | `sd_card_level.sh` | 一張卡、一個韌體延遲級的整套量測：週期、50 MHz 轉換區細掃、讀 4 GiB、各頻率掃描（含 cosim 的停止規則） | RAM |
@@ -36,6 +37,7 @@
 | `serial_run.py` | 在板子的 shell 跑一條指令，等結束並回傳 exit code；先比對板子身分 |
 | `console_builtin.py` | 只用 bash 內建指令（卡掉了、外部程式都 EIO 時也能查板子、讀檔、重開） |
 | `uart_capture.py`、`uart_run.py`、`uart_push.py`、`hub_capture.py` | 早期的串口擷取、逐條執行、base64 傳檔（`uart_push.py` 12-14 起也認 Debian 提示字元，沒有 adb 時用它傳檔）、從 hub 擷取 |
+| `bin_patch.py make／apply` | 同大小二進位檔的差異檔（只傳差異；板上 Python 3.9 可跑）。12-14 用來在 rkb1 上從映像重建 UHS boot 檔 |
 | `wait_hub_line.py` | 盯 hub log，等某個字串出現就結束（不送字到板子）；例：等讀卡機插卡 `sda: sda1`、等開機 `DDR … typ` |
 | `uboot_probe.py` | 重開並停在 U-Boot，逐條執行 U-Boot 指令 |
 | `uboot_sd_erase_uboot.py` | 在卡上 U-Boot 清掉卡上的 U-Boot 區（測 SPL 退回 eMMC 的路徑）；會寫卡 |
