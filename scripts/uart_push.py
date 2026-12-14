@@ -20,7 +20,8 @@ import serial
 sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 sys.stderr.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 
-PROMPT_RE = re.compile(rb"console:[^\r\n]*# $")
+# Android 的 console:/ # 或 Debian 的 root@gzpeite:/# 都算
+PROMPT_RE = re.compile(rb"(console:|root@)[^\r\n]*# $")
 
 
 class Console:

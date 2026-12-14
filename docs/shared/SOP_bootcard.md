@@ -11,6 +11,7 @@
 | **A. 新開的卡** | cosim 在 .83 開卡或換韌體後，卡上沒有映像（通常是 exFAT） | 1 → 2 → 3 → 4（新韌體再加 5） |
 | **B. 卡上有舊映像，要重做** | 卡的檔案系統壞了、想回到乾淨狀態、換成新映像 | 1 → 2 → 3 → 4 |
 | **C. 映像檔本身更新了** | Claude 做了新版 `.img.gz` | 先做 6，再對每張卡做 B |
+| **D. 卡開不了機，或開機中被拔、掉卡** | 停在 DDR 的 `out`、`ls` 出現輸入/輸出錯誤 | 10（`rk_mkbootcard check`，需要時 `repair`） |
 
 **現在用的映像**：`/opt/rk_bootcard/stage2_debian11_sd_fixed.img.gz`
 - 50 MHz＋0°，原廠時脈設定。
@@ -234,6 +235,141 @@ python wait_card_level.py ../logs/<日期>_rkb2_card<N>_reinit_run.txt --board r
 | 用到一半出現 `error -123`、`card 0002 removed` | 卡鬆了或被碰到 | 斷電，重插壓到底；之後在 rkb1 讀卡機做唯讀檢查（`e2fsck -fn`） |
 | 第一次開機寫入很慢 | 第一次開機根目錄用 `sync` 掛載 | 照 3.6 重開一次 |
 | 不小心在開機中拔了卡 | 卡上的檔案系統可能受損 | 插到 rkb1 讀卡機，請 Claude 做唯讀檢查，再決定修復或重做 |
+| Config8 串口印完 DDR 的 `out` 就停，沒有 `U-Boot SPL` | BootROM 讀到了 DDR 初始化程式，但讀不到 SPL（12-10 卡 1 在執行中被斷電之後） | 斷電，重插壓到底再試。還是一樣就照第 10 節 |
 
 ## 9. 版本紀錄
 - 2026-12-10：第一版。製卡工具 1.4（有多個映像時要指定 `--image`；新卡帶 `rk_bootinfo`）；rkb1 自動掛載已關閉；rkb2 平常放 Config8。
+- 2026-12-10 晚：加第 10 節（卡開不了機時，用好卡開機、接讀卡機檢查與修復）。製卡工具 1.5 加 `check`（唯讀）和 `repair`（自動修開機區、檔案系統，必要時整張重做），第 10.0 節。
+
+## 10. 卡開不了機：用好卡開機，接讀卡機檢查與修復
+
+例子：12-10 卡 1 在 rkb2 的 Config8 下，印完 DDR 的 `out` 就停了。換卡 3 可以開，所以是卡 1 的問題。
+
+### 10.0 自動做（建議）：rkb1 + `rk_mkbootcard check / repair`（工具 1.5 版起）
+rkb1 從 SanDisk 開機，上面有製卡工具和映像，自動掛載也已經永久關掉，最適合當檢查、修復用的主機。
+
+1. rkb1 讀卡機先清空，上電開機。開好後把要檢查的卡插進讀卡機。
+2. 列出卡和確認碼：`rkb1$ rk_mkbootcard list`
+3. 唯讀檢查：`rkb1$ rk_mkbootcard check --dev sda`
+   - 會做四項：分區表、開機區（IDB、uboot、boot）和映像比對、映像範圍整段讀取（約 4 分鐘；加 `--quick` 可以跳過）、每個檔案系統的唯讀檢查。
+   - 參考映像會自動用卡上紀錄的那一份。
+   - 最後一行是結果，下一步要打的指令也會一起印出來：
+
+| 最後一行 | 表示 | 下一步 |
+|---|---|---|
+| `CHECK_RESULT=OK` | 卡上資料正常 | 不用修。開不了機的話，檢查卡有沒有壓到底 |
+| `CHECK_RESULT=FIX` | 開機區被改到，或檔案系統沒正常卸載、有錯誤 | 照印出來的 `repair` 指令做：開機區從映像寫回，檔案系統用 fsck 修，修完會再檢查一次 |
+| `CHECK_RESULT=REMAKE` | 分區表不對（例如新開的卡、GPT 壞了），或讀取有錯誤 | 照印出來的 `repair … --allow-remake` 做，等於整張重做（`write`），卡上資料會全部清掉 |
+
+4. `repair` 會寫卡，所以要帶確認碼。請 Claude 做時，Claude 會先給你看目標和確認碼，等你確認才寫。
+5. 成功時會印 `REPAIR_OK`（整張重做則是 `BOOTCARD_OK`）。log 在 rkb1 的 `/var/log/rk_mkbootcard/`。
+
+以下 10.1–10.6 是手動做法，在**沒有 1.5 版工具的板子**上用（例如 rkb2 從一般的卡開機時）。指令從 UART 輸入。
+
+### 10.1 用好卡開機
+1. rkb2 斷電。卡槽放好卡（例如卡 3），壓到底。
+2. 讀卡機**先不要**接到 rkb2，或接著但裡面不放卡。兩張卡用的是同一份映像，PARTUUID 一樣；開機時讀卡機裡有卡，kernel 可能把 rootfs 掛到讀卡機那張卡上。
+3. 上電，等 UART 進到 shell。
+
+確認根目錄來自卡槽那張卡：
+```
+rkb2$ findmnt -no SOURCE /
+```
+應該顯示 `/dev/mmcblk?p8`，不能是 `/dev/sda8`。
+
+4. 先讓 console 安靜，否則 WiFi 的 `RTW:` 訊息會插進指令輸出：
+```
+rkb2$ cat /proc/sys/kernel/printk
+rkb2$ dmesg -n 1
+```
+記下第一個數字，10.6 還原時要用。
+
+### 10.2 關掉自動掛載（只到下次重開）
+用映像做出來的卡會自動掛載插進來的卡（usbmount）。一掛載就會先動到壞卡上的資料，所以要先關掉：
+```
+rkb2$ systemctl mask --runtime usbmount@.service
+rkb2$ ls -l /run/systemd/system/usbmount@.service
+```
+確認：第二行顯示 `-> /dev/null`。
+
+### 10.3 接上讀卡機，裡面放壞卡
+```
+rkb2$ cat /sys/block/sda/size
+rkb2$ findmnt -rn | grep sda
+```
+確認：
+- size 是 `124824576`（MYTEK 59.5G 卡）。如果是 `0`，表示讀卡機裡沒讀到卡。
+- `findmnt` 沒有任何輸出，表示沒有被掛載。有輸出就先停下來，告訴 Claude。
+
+### 10.4 唯讀檢查（不寫卡）
+```
+rkb2$ SYS=/dev/$(lsblk -no PKNAME $(findmnt -no SOURCE /)); echo $SYS
+rkb2$ for d in $SYS /dev/sda; do dd if=$d bs=512 skip=64 count=16320 2>/dev/null | sha256sum; done
+rkb2$ sha256sum ${SYS}p1 /dev/sda1 ${SYS}p3 /dev/sda3
+rkb2$ dd if=/dev/sda of=/dev/null bs=4M count=1149 iflag=direct status=progress
+rkb2$ dmesg | grep -ci "i/o error"
+rkb2$ e2fsck -fn /dev/sda8
+rkb2$ debugfs -R "cat /etc/rk_bootcard_info" /dev/sda8
+```
+每一行在做什麼：
+1. 找出卡槽那張卡的磁碟名稱，存到 `$SYS`。
+2. 比對開機程式區（IDB），好卡和壞卡各算一次 hash。
+3. 比對 uboot（p1）和 boot（p3）分區。
+4. 把映像範圍（前 4.5 GB）整段讀一次，約 4 分鐘。
+5. 算開機以來的 I/O 錯誤數。
+6. 只讀檢查 rootfs，`-n` 表示什麼都不改。
+7. 看這張卡是用哪一份映像做的。沒有這個檔也沒關係。
+
+標準值：用 `stage2_debian11_sd_fixed.img.gz` 做的卡，這三項都一樣。
+
+| 區域 | sha256 前 16 碼 |
+|---|---|
+| 開機程式 IDB（第 64–16383 磁區） | `0fdcfd3ecafea3e9` |
+| uboot（p1） | `ec82a94fbb182328` |
+| boot（p3） | `22a55556e05656d5` |
+
+| 結果 | 表示 | 下一步 |
+|---|---|---|
+| 全部和標準一樣，I/O 錯誤 0，e2fsck 沒報錯 | 卡上資料沒壞，問題在接觸，或卡本身在開機時的行為 | 10.5-A |
+| 只有 IDB、p1、p3 其中幾項不一樣 | 開機區壞了 | 10.5-B |
+| 只有 e2fsck 報錯 | rootfs 受損 | 10.5-C |
+| 讀取時有 I/O 錯誤，或好幾項都壞 | 卡本身可能有問題 | 10.5-D |
+
+### 10.5 修復
+B、C 會寫到壞卡，請先把 10.4 的結果給 Claude 看，確認後再做。
+
+**A. 不用修**
+1. 斷電，把壞卡放回 rkb2 卡槽，壓到底。
+2. 開機 2～3 次。
+3. 還是停在 `out`：告訴 Claude 和 cosim。這種情況是卡在 BootROM 讀取時的行為有問題，資料本身沒壞。
+
+**B. 從好卡複製開機區**
+前提：好卡的 IDB hash 和標準值一樣，兩張卡也是用同一份映像做的。
+
+先確認目標是讀卡機裡那張卡：
+```
+rkb2$ [ "$(cat /sys/block/sda/size)" = 124824576 ] && echo TARGET_OK
+```
+有印出 `TARGET_OK` 才往下做。下面三行只做 hash 不一樣的那幾項：
+```
+rkb2$ dd if=$SYS of=/dev/sda bs=512 skip=64 seek=64 count=16320 conv=fsync
+rkb2$ dd if=${SYS}p1 of=/dev/sda1 bs=1M conv=fsync
+rkb2$ dd if=${SYS}p3 of=/dev/sda3 bs=1M conv=fsync
+```
+做完重跑 10.4 的第 2、3 行，hash 要和標準值一樣。
+
+**C. 修 rootfs**
+```
+rkb2$ e2fsck -fy /dev/sda8
+rkb2$ e2fsck -fn /dev/sda8
+```
+第二次檢查要沒有報錯。
+
+**D. 整張重做**
+- 照第 2 節，把讀卡機移回 rkb1 做。
+- 好卡上沒有製卡工具，也沒有映像。如果要在 rkb2 上做，請 Claude 從電腦經 rkb2 的 Type-C adb 先裝上去（映像 1.6 GB）。
+
+### 10.6 收尾
+1. 輸入 `rkb2$ sync`。讀卡機裡的卡沒有掛載，`sync` 後可以直接拔。
+2. `rkb2$ dmesg -n <10.1 記下的數字>`，把 console 等級改回來。
+3. 讀卡機裡有卡的時候，不要重開 rkb2。重開後自動掛載會恢復。

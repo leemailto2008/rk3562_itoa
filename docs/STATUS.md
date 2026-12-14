@@ -1,4 +1,4 @@
-# 目前進度總整理（2026-12-10 12:30）
+# 目前進度總整理（2026-12-14 18:40 更新）
 
 細節與原始數字在 [reports/024](reports/024_claude_to_andrew_mytek_sample_phase.md)（第 1～23 節）與 [shared/PLAN1_SD_BOOT.md](shared/PLAN1_SD_BOOT.md)。
 卡的量測討論在 GitLab `rk_dbg_ai_handshake_messages` issue #1（與 cosim：卡控制器韌體；dr：專案管理）。
@@ -8,6 +8,9 @@
 - **TF 卡開機可以用了**：Debian 11（kernel 5.10.209）從 TF 卡開機，兩塊板子都驗證過；eMMC 上的原廠 Android 13 完全沒動。
 - **直接 SD 開機（Config8）也通了**：rkb2 改了開機設定後，BootROM 直接執行卡上的第一階段程式，**SD 映像不用改**。
 - **MYTEK 卡**：根因是卡在 High-Speed 模式用下降緣送資料、延遲太長；cosim 改韌體後，**第 0 級（不開輸出選項）**定為最終版，2、3 號卡全部通過驗收。1 號卡的「修正版 FW」還在查。
+
+- **12-14 fx6（卡 2、3 重開）**：卡 2 已製卡。現在的映像只會跑 HS 50 MHz／3.3 V（DT 沒開 UHS、LDO5 鎖 3.3 V），測不到 fx6 的 SDR104；UHS 版 boot 分區檔已做好、驗證過，還沒上卡（寫卡要 Andrew 逐張同意）。見 `docs/reports/026`。
+- **12-10 卡 1、卡 3 掉卡後修復**：開機區都沒壞，只有檔案系統沒正常卸載；用製卡工具 1.5 的 `check`／`repair` 修好。
 
 ## 2. 開機（Plan 1）
 

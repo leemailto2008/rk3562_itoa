@@ -5,7 +5,8 @@
 等到「卡槽的卡名符合、rootfs 在卡槽的卡上、開機超過 25 秒」就結束（exit 0）。只讀，不改板子。
 開起來的不是預期的狀態（例如掉到 eMMC 的 Android、卡名不對）會持續回報，到時限 exit 2。
 
-用法：python wait_rkb1_card.py [--expect MYTEK] [--every 5] [--limit 1800]
+用法：python wait_rkb1_card.py [--expect MYTEK] [--every 5] [--limit 1800] [--wait-reader]
+--wait-reader：開好之後再等 USB 讀卡機插進卡才結束（檢查／修復讀卡機裡的卡時用）。
 """
 from __future__ import annotations
 
@@ -54,6 +55,7 @@ def main() -> int:
     ap.add_argument("--expect", default="MYTEK")
     ap.add_argument("--every", type=int, default=5)
     ap.add_argument("--limit", type=int, default=1800)
+    ap.add_argument("--wait-reader", action="store_true", help="開好之後再等 USB 讀卡機插進卡（容量 > 0）才結束")
     args = ap.parse_args()
     BOARD.update(name=args.board, serial=board_serial(args.board))
     t0 = time.time()
@@ -67,6 +69,12 @@ def main() -> int:
             print(f"[{datetime.now():%H:%M:%S}] {state}")
             last = key
         if f and f.get("name") == args.expect and f.get("root", "").startswith("/dev/mmcblk1") and int(f.get("up") or 0) >= 25:
+            if args.wait_reader and int(f.get("usb_sectors") or 0) == 0:
+                if last != "booted":
+                    print(f"[{datetime.now():%H:%M:%S}] {args.board} 已從 {args.expect} 開機，等讀卡機插卡…")
+                    last = "booted"
+                time.sleep(args.every)
+                continue
             print(f"[{datetime.now():%H:%M:%S}] {args.board} 已從卡槽的 {args.expect} 卡開機，等了 {int(time.time() - t0)} 秒；USB 讀卡機：{'有卡' if int(f.get('usb_sectors') or 0) > 0 else '沒有卡'}")
             return 0
         time.sleep(args.every)

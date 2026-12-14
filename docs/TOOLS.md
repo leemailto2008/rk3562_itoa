@@ -10,6 +10,8 @@
 |---|---|---|
 | `rk_bootinfo.sh` | 顯示 ADC 開機設定（Config）、BootROM／U-Boot／rootfs 各從哪裡來、兩個儲存裝置第 64 磁區有沒有開機程式、卡的標籤。Debian 與 Android 都能跑 | 唯讀 |
 | `rk_mkbootcard.sh` | 在 rkb1 上用 USB 讀卡機做開機卡：`list` 顯示確認碼 → `write --dev sdX --confirm <碼> --image …`；寫完讀回比對 sha256、擴充 rootfs、fstab 改 by-path、裝 `rk_bootinfo` | 卡 |
+| `rk_mkbootcard.sh check／repair`（1.5） | `check`：分區表、開機區（IDB／uboot／boot）和映像比對、讀取測試、檔案系統，最後一行 `CHECK_RESULT=OK／FIX／REMAKE`。`repair --confirm <碼>`：寫回開機區、fsck；`--allow-remake` 時整張重做 | check 唯讀；repair 寫卡 |
+| `sd_fx6_check.sh` | 卡槽卡的模式（ios、vccio_sd、IO_VSEL0）、O_DIRECT 讀 2 GiB ×3、讀前後 kernel 錯誤數（cosim note 3657 第 1～3 項） | 唯讀 |
 | `rk_sdwrite.sh` | 早期的板上寫卡工具（Android／Debian 皆可），現在由 `rk_mkbootcard` 取代 | 卡 |
 | `sd_card_level.sh` | 一張卡、一個韌體延遲級的整套量測：週期、50 MHz 轉換區細掃、讀 4 GiB、各頻率掃描（含 cosim 的停止規則） | RAM |
 | `sd_phase_sweep.sh` | 掃 SD 取樣相位／延遲，每點做讀取測試 | RAM |
@@ -17,7 +19,7 @@
 | `sd_fail_probe.sh` | 指定時脈＋相位下讀幾種大小，列出 kernel 記下的每個命令、回應與錯誤 | 唯讀 |
 | `sd_clk_check.sh` | 確認改 CRU 時脈選擇真的改到 SD 時脈（比較不同設定的讀取速度） | 唯讀 |
 | `sd_recheck.sh` | 50 MHz 下對指定取樣時間重複測，看偶發失敗會不會再出現 | 唯讀 |
-| `sd_reinit.py` | 不斷電重新初始化測試（凍結 fs、送 CMD0、讓 kernel 重設卡） | RAM |
+| `sd_reinit.py` | 不斷電重新初始化測試（凍結 fs、送 CMD0、讓 kernel 重設卡）；12-14 起不限 HS（要回到原本的 ios），`--readonly` 完全不寫卡 | RAM（`--readonly` 唯讀） |
 | `sd_soak.sh`、`sd_overnight.sh` | 長時間讀（寫）壓力測試 | 卡（測試區） |
 | `sd_boot_swap.sh` | 在跑著的系統上替換 TF 卡的 boot 分區（換時脈／相位設定） | 卡 |
 | `fix_fstab_bypath.sh` | 把 fstab 的 `PARTLABEL=` 改成卡槽的 by-path | 檔案 |
@@ -33,7 +35,8 @@
 | `serial_tcp_hub.py` | 把 COM 口分享成 TCP：互動埠給我、唯讀埠給 Andrew；全程記 log；USB 串口斷電消失會自動重開；`--wait-port` 先等 COM 口出現 |
 | `serial_run.py` | 在板子的 shell 跑一條指令，等結束並回傳 exit code；先比對板子身分 |
 | `console_builtin.py` | 只用 bash 內建指令（卡掉了、外部程式都 EIO 時也能查板子、讀檔、重開） |
-| `uart_capture.py`、`uart_run.py`、`uart_push.py`、`hub_capture.py` | 早期的串口擷取、逐條執行、base64 傳檔、從 hub 擷取 |
+| `uart_capture.py`、`uart_run.py`、`uart_push.py`、`hub_capture.py` | 早期的串口擷取、逐條執行、base64 傳檔（`uart_push.py` 12-14 起也認 Debian 提示字元，沒有 adb 時用它傳檔）、從 hub 擷取 |
+| `wait_hub_line.py` | 盯 hub log，等某個字串出現就結束（不送字到板子）；例：等讀卡機插卡 `sda: sda1`、等開機 `DDR … typ` |
 | `uboot_probe.py` | 重開並停在 U-Boot，逐條執行 U-Boot 指令 |
 | `uboot_sd_erase_uboot.py` | 在卡上 U-Boot 清掉卡上的 U-Boot 區（測 SPL 退回 eMMC 的路徑）；會寫卡 |
 | `board_id.py`、`boardreg.py` | 認出目前是哪塊板子；暱稱 ↔ CPU serial（讀 `boards.json`） |
@@ -59,7 +62,7 @@
 ### 映像與文件
 | 腳本 | 用途 |
 |---|---|
-| `fix_stage2_image.py` | 產生 Stage 2 修正版映像、改 SD 時脈／相位、打包 |
+| `fix_stage2_image.py` | 產生 Stage 2 修正版映像、改 SD 時脈／相位、打包；`sduhs` 產生開 UHS（sd-uhs-sdr104、LDO5 1.8 V）的 64 MiB boot 分區檔給 `sd_boot_swap.sh` |
 | `review_sd_image.py`、`inspect_sd_image.py` | 唯讀審查 SD 映像（GPT、IDB、FIT、DTB、bootargs） |
 | `boot_setting_probe.py` | 唯讀解析 Rockchip 映像裡和開機裝置有關的設定（`boot_setting.md` 的依據） |
 | `dt_plan_diff.py`、`build_plan_images.sh`、`build_stage1_payload.py` | DT 比較、產生各方案映像、Stage 1 載荷 |

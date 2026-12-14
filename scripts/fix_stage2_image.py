@@ -15,6 +15,9 @@
            新屬性讓 dtb 變大 34 bytes：剛好用掉 FIT 與 RSCE 裡 dtb 後面的空隙，其他區塊都不搬動；
            為了騰出空間，會拿掉同一節點裡用不到的 cap-mmc-highspeed（該卡槽已設 no-mmc）。
            用途：MYTEK 卡在 50 MHz 要把取樣相位設到 90 度才讀得穩（GitLab issue #1 的相位掃描）。
+  sduhs    從映像取出 boot 分區成 64 MiB 檔（給 sd_boot_swap.sh），改成 UHS 版：TF 卡槽加 sd-uhs-sdr104、
+           max-frequency=--hz，LDO5（vccio_sd）最低電壓改 1.8 V。dtb 只多 12 bytes（字串已存在），FIT/RSCE 同步。
+           依據：TRM Part1 17.6.2.13（p.1253）UHS-I 電壓切換；GPIO2_IOC_IO_VSEL0 bit0 預設由硬體偵測 VCCIO3 電壓（p.306–307）。
   package  單次讀取映像，同時計算原始 sha256 並輸出 gzip -1 的 .gz 與其 sha256，寫 manifest。
 （rootfs 的修改由 wsl_patch_rootfs.sh 以 debugfs 進行。）
 """
@@ -411,6 +414,151 @@ def patch_sdclk(f: BinaryIO, hz: int) -> None:
     print(f"[OK] FIT resource sha256 {old_res_sha.hex()[:16]}… → {new_res_sha.hex()[:16]}…")
 
 
+# ---- sduhs：開 UHS（1.8 V、SDR50/SDR104）的 boot 分區檔 ----
+UHS_PROP = "sd-uhs-sdr104"   # Linux sd.c 會自動往下用 SDR50/SDR25；字串已在 dtb（mmc@ff890000 用過）
+VQMMC_LDO = ["i2c@ff200000", "pmic@20", "regulators", "LDO_REG5"]   # vccio_sd = 卡槽的 vqmmc
+UHS_MIN_UV = 1_800_000
+
+
+def build_sduhs_dtb(dtb: bytes, hz: int) -> bytes:
+    """回傳新的 dtb：TF 卡槽 max-frequency=hz、加 sd-uhs-sdr104；LDO5（vccio_sd）最低電壓改成 1.8 V。
+
+    只新增一個長度 0 的屬性（結構區 +12 bytes），名稱沿用字串區裡已有的 sd-uhs-sdr104，字串區不變。
+    """
+    (magic, total, off_struct, off_strings, off_rsv, ver, last_comp, boot_cpu,
+     size_strings, size_struct) = struct.unpack(">10I", dtb[:40])
+    if magic != 0xD00DFEED or off_struct + size_struct != off_strings or off_strings + size_strings != total:
+        die("dtb 的區塊排列不是預期的「結構區緊接字串區、字串區在最後」")
+    strings = dtb[off_strings:off_strings + size_strings]
+    key = UHS_PROP.encode() + NUL
+    name_off = strings.find(key)
+    while name_off > 0 and strings[name_off - 1] != 0:   # 必須是完整字串，不是別的字串的尾巴
+        name_off = strings.find(key, name_off + 1)
+    if name_off < 0:
+        die(f"dtb 字串區沒有 {UHS_PROP}，這個做法不適用")
+    if UHS_PROP in fdt_tree(dtb)["/" + SD_NODE]:
+        die(f"/{SD_NODE} 已經有 {UHS_PROP}")
+    mf_off, mf_len = fdt_prop_span(dtb, [SD_NODE], "max-frequency")
+    hs_off, hs_len = fdt_prop_span(dtb, [SD_NODE], "cap-sd-highspeed")
+    mn_off, mn_len = fdt_prop_span(dtb, VQMMC_LDO, "regulator-min-microvolt")
+    mx_off, mx_len = fdt_prop_span(dtb, VQMMC_LDO, "regulator-max-microvolt")
+    if mf_len != 4 or hs_len != 0 or mn_len != 4 or mx_len != 4:
+        die("max-frequency／cap-sd-highspeed／LDO5 電壓屬性的長度不是預期值")
+    if struct.unpack(">I", dtb[mx_off:mx_off + 4])[0] < 3_300_000:
+        die("LDO5 regulator-max-microvolt 不是 3.3 V 以上，和預期不同")
+    work = bytearray(dtb)
+    work[mf_off:mf_off + 4] = struct.pack(">I", hz)
+    work[mn_off:mn_off + 4] = struct.pack(">I", UHS_MIN_UV)
+    ins = hs_off  # 長度 0 的 cap-sd-highspeed 記錄結束處 = 值的位置；新屬性接在它後面
+    new_prop = struct.pack(">III", FDT_PROP, 0, name_off)
+    new_struct = bytes(work[off_struct:ins]) + new_prop + bytes(work[ins:off_strings])
+    head = bytes(work[40:off_struct])
+    new_off_strings = off_struct + len(new_struct)
+    new_total = new_off_strings + len(strings)
+    hdr = struct.pack(">10I", magic, new_total, off_struct, new_off_strings, off_rsv, ver, last_comp, boot_cpu,
+                      len(strings), len(new_struct))
+    new = hdr + head + new_struct + strings
+    if len(new) != new_total or new_total != total + 12:
+        die("新 dtb 長度計算有誤")
+
+    # 驗證：只有預期的三處不同
+    a, b = fdt_tree(dtb), fdt_tree(new)
+    if list(a.keys()) != list(b.keys()):
+        die("修改後節點清單不同")
+    ldo_path = "/".join([""] + VQMMC_LDO)
+    for path in a:
+        exp = dict(a[path])
+        if path.split("/")[-1] == SD_NODE and path.count("/") == 1:
+            exp["max-frequency"] = struct.pack(">I", hz)
+            exp[UHS_PROP] = b""
+        elif path == ldo_path:
+            exp["regulator-min-microvolt"] = struct.pack(">I", UHS_MIN_UV)
+        if exp != b[path]:
+            die(f"非預期的變動：{path}")
+    return new
+
+
+def patch_boot_dtb(f: BinaryIO, bo: int, builder) -> tuple[bytes, bytes]:
+    """在 boot 分區（從檔案位移 bo 開始）裡，用 builder(dtb) 產生新 dtb，同步寫入 FIT fdt 與 RSCE rk-kernel.dtb，
+    並更新 FIT data-size、RSCE 大小與 hash、FIT 兩個 sha256。回傳 (舊 dtb, 新 dtb)。"""
+    total = struct.unpack(">I", rv.read_at(f, bo, 8)[4:8])[0]
+    fit_hdr = rv.read_at(f, bo, total)
+    root = rv.parse_fdt(fit_hdr)
+    images = root.children["images"]
+    sig = root.children["configurations"].children["conf"].children.get("signature")
+    if sig is not None and "value" in sig.props:
+        die("FIT conf 帶有簽章 value，改動 hash 會使簽章失效，停止")
+    res_node, fdt_node = images.children["resource"], images.children["fdt"]
+    fdt_pos, fdt_size = fdt_node.u32("data-position"), fdt_node.u32("data-size")
+    res_off, res_size = bo + res_node.u32("data-position"), res_node.u32("data-size")
+    fdt = rv.read_at(f, bo + fdt_pos, fdt_size)
+    res = bytearray(rv.read_at(f, res_off, res_size))
+    old_fdt_sha = fdt_node.children["hash"].props["value"]
+    old_res_sha = res_node.children["hash"].props["value"]
+    if hashlib.sha256(fdt).digest() != old_fdt_sha or hashlib.sha256(res).digest() != old_res_sha:
+        die("fdt 或 resource 目前內容與 FIT hash 不符，來源異常")
+    ent_base, hsz, algo, c_off, c_size = locate_res_dtb(bytes(res))
+    if bytes(res[c_off:c_off + c_size]) != fdt:
+        die(f"resource {RES_DTB_NAME} 與 FIT fdt 不同，請先跑 boot 子命令")
+
+    new = builder(fdt)
+    next_pos = min(n.u32("data-position") for n in images.children.values() if n.u32("data-position") > fdt_pos)
+    if fdt_pos + len(new) > next_pos:
+        die(f"新 fdt {len(new)} bytes 放不進 FIT 的空隙（上限 {next_pos - fdt_pos}）")
+    tbl_off, ent_blks = res[9], res[10]
+    n_ent = struct.unpack("<I", res[12:16])[0]
+    others = [struct.unpack("<I", res[(tbl_off + i * ent_blks) * SECTOR + 260:(tbl_off + i * ent_blks) * SECTOR + 264])[0]
+              for i in range(n_ent)]
+    next_blk = min([b for b in others if b * SECTOR > c_off] or [len(res) // SECTOR])
+    if c_off + len(new) > next_blk * SECTOR:
+        die(f"新 dtb {len(new)} bytes 放不進 RSCE 的空隙（上限 {next_blk * SECTOR - c_off}）")
+
+    res[c_off:c_off + len(new)] = new
+    res[ent_base + 264:ent_base + 268] = struct.pack("<I", len(new))
+    res[ent_base + 224:ent_base + 224 + hsz] = hashlib.new(algo, new).digest()
+    new_fdt_sha, new_res_sha = hashlib.sha256(new).digest(), hashlib.sha256(res).digest()
+    for old in (old_fdt_sha, old_res_sha):
+        if fit_hdr.count(old) != 1:
+            die("FIT header 內的舊 hash 不是剛好出現 1 次")
+    size_off, size_len = fdt_prop_span(fit_hdr, ["images", "fdt"], "data-size")
+    if size_len != 4:
+        die("FIT fdt data-size 長度不是 4")
+    f.seek(bo + fdt_pos)
+    f.write(new)
+    f.seek(res_off)
+    f.write(res)
+    f.seek(bo + size_off)
+    f.write(struct.pack(">I", len(new)))
+    f.seek(bo + fit_hdr.index(old_fdt_sha))
+    f.write(new_fdt_sha)
+    f.seek(bo + fit_hdr.index(old_res_sha))
+    f.write(new_res_sha)
+    f.flush()
+    print(f"[OK] dtb {len(fdt)} → {len(new)} bytes（FIT 空隙上限 {next_pos - fdt_pos}，RSCE 上限 {next_blk * SECTOR - c_off}）")
+    print(f"[OK] FIT fdt sha256 → {new_fdt_sha.hex()[:16]}…，RSCE {RES_DTB_NAME} {algo} 與 FIT resource sha256 已更新")
+    return fdt, new
+
+
+def make_sduhs(src: Path, out: Path, hz: int) -> None:
+    """從映像取出 boot 分區成獨立檔（給 sd_boot_swap.sh 用），再改成 UHS 版。"""
+    with src.open("rb") as f:
+        hdr, parts = rv.parse_gpt(f, 1, "主")
+        boot = {p["name"]: p for p in parts}.get("boot") if hdr else None
+        if boot is None:
+            die("來源映像讀不到 boot 分區")
+        size = (boot["last"] - boot["first"] + 1) * SECTOR
+        data = rv.read_at(f, boot["first"] * SECTOR, size)
+    if size != 64 * 1024 * 1024:
+        die(f"boot 分區大小 {size}，不是 sd_boot_swap.sh 預期的 64 MiB")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(data)
+    with out.open("r+b") as f:
+        patch_boot_dtb(f, 0, lambda d: build_sduhs_dtb(d, hz))
+    sha = hashlib.sha256(out.read_bytes()).hexdigest()
+    print(f"[OK] /{SD_NODE}：max-frequency → {hz} Hz，新增 {UHS_PROP}；LDO5（vccio_sd）min → {UHS_MIN_UV} uV")
+    print(f"[OK] 輸出 {out}（{size} B）sha256 {sha}")
+
+
 def package(img: Path) -> None:
     gz = img.with_suffix(img.suffix + ".gz")
     raw_h, gz_h = hashlib.sha256(), hashlib.sha256()
@@ -467,8 +615,19 @@ def main() -> int:
                         "（假設每格 60 ps，RK3562 實測約 50 ps，所以實際會比設定早一些）")
     p = sub.add_parser("package")
     p.add_argument("--img", type=Path, required=True)
+    u = sub.add_parser("sduhs")
+    u.add_argument("--src", type=Path, required=True, help="來源映像（只讀）")
+    u.add_argument("--out", type=Path, required=True, help="輸出的 boot 分區檔（64 MiB）")
+    u.add_argument("--hz", type=int, required=True, help="TF 卡槽時脈上限，例如 100000000／150000000")
     args = ap.parse_args()
 
+    if args.cmd == "sduhs":
+        if not 50_000_000 <= args.hz <= 200_000_000:
+            die("--hz 要在 50000000–200000000 之間")
+        if args.src.resolve() == args.out.resolve() or "wk_antigravity" in str(args.out.resolve()):
+            die("輸出不可覆蓋來源，也不可在 wk_antigravity/")
+        make_sduhs(args.src, args.out, args.hz)
+        return 0
     if args.cmd in ("boot", "sdclk", "sdphase"):
         if args.src.resolve() == args.dst.resolve():
             die("來源與目標不可相同")

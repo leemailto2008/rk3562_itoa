@@ -25,8 +25,15 @@ rootfs 的區塊裝置不會消失。
 結果寫到 /dev/shm/reinit.txt（最後一行 REINIT_DONE），kernel 訊息另存 /dev/shm/reinit_kmsg.txt；
 重點行同時寫進 /dev/kmsg，卡當掉、adb 進不去時也能從串口看到。
 
+2026-12-14 起：
+  - 不限 50 MHz High-Speed：開始時記下 ios（時脈／timing，例如 UHS SDR104），重新初始化後要回到同一個 ios 才算 OK。
+    用途：fx6 卡在 1.8 V（UHS）下 CMD0 重新初始化。這塊板子 vmmc（vcc3v3_sd）是常開，kernel 的 power cycle 不會真的斷電，
+    卡會停在 1.8 V；kernel 要靠「卡仍回報 UHS 模式 → host 切回 1.8 V」的路徑才回得去（fx6 修的就是這一點）。
+  - --readonly：完全不寫卡（cosim note 3657 要求）。參考資料改成讀 rootfs 區（500 MiB、600 MiB 處各 4 MiB，
+    測試期間 fsfreeze，內容不變），CMD0 前後各讀一次比對。
+
 用法（先複製到 /dev/shm 再跑，整支程式在記憶體裡）：
-  cp /root/sdtest/sd_reinit.py /dev/shm/ && nohup setsid python3 /dev/shm/sd_reinit.py [輪數，預設 3] > /dev/null 2>&1 < /dev/null &
+  cp /root/sdtest/sd_reinit.py /dev/shm/ && nohup setsid python3 /dev/shm/sd_reinit.py [輪數，預設 3] [--readonly] > /dev/null 2>&1 < /dev/null &
 """
 from __future__ import annotations
 
@@ -53,6 +60,9 @@ MMC_CMD_BC = 0x40
 CHUNK = 4 << 20
 HUNG_LINES = 2                      # 「card never left busy state」出現幾次就判定卡停住
 TRIGGER_TIMEOUT = 90.0
+READONLY = "--readonly" in sys.argv[1:]
+RO_OFF = 500 << 20                  # 唯讀模式的參考區（rootfs 裡，fsfreeze 期間不變）
+RO_OFF2 = 600 << 20
 
 out = open(OUT, "w", encoding="utf-8", buffering=1)
 klog = open(KLOG, "w", encoding="utf-8", buffering=1)
@@ -144,7 +154,8 @@ def run(cmd: list[str]) -> str:
 
 
 def main() -> int:
-    cycles = int(sys.argv[1]) if len(sys.argv) > 1 else 3
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    cycles = int(args[0]) if args else 3
     if os.geteuid() != 0:
         say("[ERR] 要 root")
         return 1
@@ -154,14 +165,16 @@ def main() -> int:
     name = open("/sys/block/mmcblk1/device/name").read().strip()
     rca = int(os.path.basename(os.path.realpath("/sys/block/mmcblk1/device")).split(":")[1], 16)
     start_ios = ios()
-    woff = scratch_offset()
+    woff = RO_OFF if READONLY else scratch_offset()
     say(f"=== REINIT card={name} rca=0x{rca:04x} cycles={cycles} ios_before={start_ios} scratch@{woff >> 20}MiB "
         f"info={open('/etc/rk_bootcard_info').read().replace(chr(10), ';')[:300] if os.path.exists('/etc/rk_bootcard_info') else '-'} "
         f"time={time.strftime('%F_%T')}")
-    if not start_ios.startswith("50000000 Hz / 2 (sd high-speed)"):
-        say(f"[ERR] 卡不在 50 MHz High-Speed（{start_ios}），沒有做測試")
+    start_clk = start_ios.split(" ", 1)[0]
+    if not start_clk.isdigit() or int(start_clk) < 25_000_000:
+        say(f"[ERR] 卡不在高速模式（{start_ios}），沒有做測試")
         say("REINIT_DONE")
         return 1
+    say(f"mode={'READONLY（不寫卡）' if READONLY else 'write-scratch'} must_return_to={start_ios}")
 
     for t in (["fsfreeze", "--version"], ["sync"]):   # 先把要用的程式讀進記憶體
         run(t)
@@ -196,13 +209,17 @@ def main() -> int:
                 say("[ERR] 卡不在 tran 狀態，停止")
                 result = "ABORT"
                 break
-            # 2. 寫 4 MiB、讀回
-            pat.seek(0)
-            pat.write(os.urandom(CHUNK))
-            os.pwritev(fd, [pat], woff)
-            os.preadv(fd, [got], woff)
+            # 2. 參考資料：寫 4 MiB 讀回；唯讀模式改成同一段讀兩次
+            if READONLY:
+                os.preadv(fd, [pat], woff)
+                os.preadv(fd, [got], woff)
+            else:
+                pat.seek(0)
+                pat.write(os.urandom(CHUNK))
+                os.pwritev(fd, [pat], woff)
+                os.preadv(fd, [got], woff)
             if got[:] != pat[:]:
-                say("[ERR] CMD0 之前的寫入讀回就不對，停止")
+                say("[ERR] CMD0 之前的讀回就不對，停止")
                 result = "ABORT"
                 break
             km.drain()
@@ -245,7 +262,7 @@ def main() -> int:
             dyndbg(False)
             seg = km.lines[next((i for i, l in enumerate(km.lines) if l.endswith(mark)), 0):]
             n400 = sum("Bus speed (slot 0) = 400000Hz" in l for l in seg)
-            n50 = sum("Bus speed (slot 0) = 50000000Hz" in l for l in seg)
+            n50 = sum(f"slot req {start_clk}Hz" in l for l in seg)   # 回到原本的時脈（dw_mmc 的 Bus speed 行）
             nbusy = sum("never left busy state" in l for l in seg)
             nhw = sum("tried to HW reset card" in l for l in seg)
             nio = sum("I/O error, dev mmcblk1" in l for l in seg)
@@ -253,7 +270,7 @@ def main() -> int:
             acmd41 = [l for l in seg if "mmc1: req done (CMD41)" in l]
             if th.is_alive() or nbusy > 0 or (res.get("rc") != "ok" and n50 == 0):
                 say(f"REINIT cycle={c} cmd0={cmd0} trigger_read={'STILL_BLOCKED' if th.is_alive() else res.get('rc')} "
-                    f"after_s={time.monotonic() - t1:.1f} resets_400k={n400} back_50M={n50} never_busy={nbusy} hw_reset_err={nhw} "
+                    f"after_s={time.monotonic() - t1:.1f} resets_400k={n400} back_clk={n50} never_busy={nbusy} hw_reset_err={nhw} "
                     f"io_err={nio} recovery_failed={nrec} acmd41_replies={len(acmd41)} ios={ios()}", to_console=True)
                 if acmd41:
                     say(f"  first ACMD41 reply: {acmd41[0]}")
@@ -263,26 +280,31 @@ def main() -> int:
                 break
             if res.get("rc") != "ok":
                 say(f"REINIT cycle={c} cmd0={cmd0} trigger_read={res.get('rc')} trigger_ms={res.get('ms')} resets_400k={n400} "
-                    f"back_50M={n50} hw_reset_err={nhw} io_err={nio} recovery_failed={nrec} ios={ios()}：卡回到 50 MHz，"
+                    f"back_clk={n50} hw_reset_err={nhw} io_err={nio} recovery_failed={nrec} ios={ios()}：卡回到 50 MHz，"
                     "但觸發的那筆讀取回報錯誤；停止，不再做下一輪", to_console=True)
                 result = "CHECK"
                 break
             data_ok = got[:] == pat[:]
             # 5. 回來之後再寫讀一次、讀 rootfs 區
-            pat.seek(0)
-            pat.write(os.urandom(CHUNK))
-            os.pwritev(fd, [pat], woff + (8 << 20))
             got2 = mmap.mmap(-1, CHUNK)
-            os.preadv(fd, [got2], woff + (8 << 20))
+            if READONLY:
+                os.preadv(fd, [pat], RO_OFF2)
+                os.preadv(fd, [got2], RO_OFF2)
+            else:
+                pat.seek(0)
+                pat.write(os.urandom(CHUNK))
+                os.pwritev(fd, [pat], woff + (8 << 20))
+                os.preadv(fd, [got2], woff + (8 << 20))
             data2_ok = got2[:] == pat[:]
+            same_mode = ios() == start_ios
             t = time.monotonic()
             big = mmap.mmap(-1, 64 << 20)
             os.preadv(fd, [big], 500 << 20)
             ms_big = int((time.monotonic() - t) * 1000)
-            ok =data_ok and data2_ok and n400 >= 1 and n50 >= 1 and nbusy == 0 and nhw == 0 and nio == 0
+            ok = data_ok and data2_ok and same_mode and n400 >= 1 and n50 >= 1 and nbusy == 0 and nhw == 0 and nio == 0
             say(f"REINIT cycle={c} cmd0={cmd0} cmd0_ms={t_cmd0 * 1000:.1f} trigger_read={res['rc']} trigger_ms={res['ms']} "
-                f"data_after_reinit={'match' if data_ok else 'DIFFER'} resets_400k={n400} back_50M={n50} never_busy={nbusy} "
-                f"hw_reset_err={nhw} io_err={nio} acmd41_replies={len(acmd41)} ios_after={ios()} "
+                f"data_after_reinit={'match' if data_ok else 'DIFFER'} resets_400k={n400} back_clk={n50} never_busy={nbusy} "
+                f"hw_reset_err={nhw} io_err={nio} acmd41_replies={len(acmd41)} ios_after={ios()} same_mode={same_mode} "
                 f"write_readback_after={'match' if data2_ok else 'DIFFER'} read_64MiB_ms={ms_big} "
                 f"{'OK' if ok else 'CHECK'}", to_console=True)
             if acmd41:
