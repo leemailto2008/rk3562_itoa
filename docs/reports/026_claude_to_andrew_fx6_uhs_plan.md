@@ -32,6 +32,8 @@ artifacts:
 | 製卡工具 1.5 | 多了 `check`（唯讀檢查）和 `repair`（自動修，必要時整張重做）。見 SOP 第 10.0 節 |
 | UHS 根據 | TRM、電路圖、DT、rkb1 上實際讀到的暫存器值，見第 2 節 |
 | UHS 版 boot 分區檔 | `out/uhs/boot_uhs_100m.bin`（sha256 `46db1290…`）、`boot_uhs_150m.bin`（`2e1bea88…`）。dtb 只改 3 處，獨立驗證通過 |
+| 製卡工具 1.6 | 加 `setboot`（只換 boot 分區）。修掉 1.5 的 bug：剛製卡完馬上 `check`，會讀不到分區名稱。卡 2 製卡後的 `check` 全部 OK |
+| rkb1 上的 boot 檔 | `/opt/rk_bootcard/uhs/`：`boot_std.bin`、`boot_uhs_100m.bin`、`boot_uhs_150m.bin`，sha256 都和電腦上的一致 |
 | 測試腳本 | `sd_fx6_check.sh`（模式、讀 2 GiB ×3、錯誤數，唯讀）；`sd_reinit.py --readonly`（不寫卡的不斷電重新初始化） |
 | GitLab | note 3661（SDR104 測不到的原因）、3669（進度和明天的計畫）。也請 cosim 回答 fx6／fx3 在 1.8 V 下 CMD0 後的預期回應 |
 
@@ -69,7 +71,7 @@ UHS 版改的 3 處：
 |---|---|---|---|
 | 1 | 卡 2 從 rkb1 讀卡機拿出來，放進某塊板子的卡槽開機（rkb1 要先把 SanDisk 拿出來；rkb2 也可以，但 Config 未知） | 不寫 | 換卡、決定用哪塊板子 |
 | 2 | 卡 2 在 HS 下跑 `sd_fx6_check.sh` 和 `sd_reinit.py --readonly`；卡 1 也跑一次當基準 | 不寫 | 換卡 |
-| 3 | 卡 2 的 boot 分區換成 UHS 100 MHz 版（`sd_boot_swap.sh`：先把舊版備份到卡尾、讀回比對，再寫新版） | **寫 boot 分區和卡尾備份區** | **逐張同意** |
+| 3 | 卡 2 的 boot 分區換成 UHS 100 MHz 版。**最快的做法**：卡 2 現在就在 rkb1 讀卡機裡，用 `rk_mkbootcard setboot --dev sda --confirm sda-124824576 --boot /opt/rk_bootcard/uhs/boot_uhs_100m.bin`（寫完讀回比對；還原就寫 `boot_std.bin`，檔案都已經放在 rkb1 上）。卡已經在別的板子開機時，改用 `sd_boot_swap.sh` | **只寫 boot 分區** | **逐張同意** |
 | 4 | UHS 開機：看是否進 SDR104／1.8 V，再跑第 2 項的兩支腳本；過了再試 150 MHz | 不寫 | — |
 | 5 | 卡 3 到手後照 2～4 做 | 製卡時寫 | 換卡、同意寫卡 |
 
