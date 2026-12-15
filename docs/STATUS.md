@@ -1,4 +1,4 @@
-# 目前進度總整理（2026-12-15 23:40 更新）
+# 目前進度總整理（2026-12-15 23:20 更新）
 
 細節與原始數字在 [reports/024](reports/024_claude_to_andrew_mytek_sample_phase.md)（第 1～23 節）與 [shared/PLAN1_SD_BOOT.md](shared/PLAN1_SD_BOOT.md)。
 卡的量測討論在 GitLab `rk_dbg_ai_handshake_messages` issue #1（與 cosim：卡控制器韌體；dr：專案管理）。
@@ -22,7 +22,7 @@
     - 失敗都和卡片偵測（CDETECT）或認卡階段的接觸有關，沒有看到 fx6 有問題的證據。
     - 已做好 kernel `non-removable` 的 boot 檔，還沒上卡。
     - 見 `docs/reports/027`。見 `docs/reports/026`。
-  - **23:40（Andrew 下班後，不寫卡）**：
+  - **23:20（Andrew 下班後，不寫卡）**：
     - 卡上 U-Boot 不看偵測腳的 `cd-gpios` 版 uboot.img 做好、驗過（`941a0bca…`），還沒寫卡。
     - 「卡上 SPL 讀完卡，接著卡上 U-Boot 說 no card present」這種失敗，SanDisk（rkb1 14:58，推定）和 12-10 的卡 1 也有，不是 fx6 特有。
     - 「DDR out 後停住」2 次、「Config8 完全沒輸出」4 次，只在 fx6 卡看到（BootROM 階段），交 cosim。

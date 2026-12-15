@@ -14,10 +14,10 @@ artifacts:
   - "wk_claude/out/uboot/uboot_delay3_cdfix.img"
   - "wk_claude/scripts/make_uboot_cdfix.py"
   - "wk_claude/scripts/boot_log_segments.py"
-updated_at: "2026-12-15T23:40:00+08:00"
+updated_at: "2026-12-15T23:20:00+08:00"
 ---
 
-> **23:40 更新**：晚上（dr 轉達 Andrew 的指示，22:38 起）做完的事寫在第 6 節，要你決定的事改到最後的第 7 節。全程沒有寫卡。
+> **23:20 更新**：晚上（dr 轉達 Andrew 的指示，22:38 起）做完的事寫在第 6 節，要你決定的事改到最後的第 7 節。全程沒有寫卡。
 
 # 027 fx6 卡（卡 2、卡 3）在 RK 上開不起來：12-15 查到哪裡
 
@@ -51,7 +51,7 @@ updated_at: "2026-12-15T23:40:00+08:00"
 | 修法 | 作用範圍 | 狀態 |
 |---|---|---|
 | kernel DT 加 `non-removable` | kernel 不看偵測，開機時直接掃卡 | **做好了**：`boot_std_nonrm.bin`（sha256 `d20b0883…`），比對過只多這一個屬性，已放到 rkb1 `/opt/rk_bootcard/uhs/`，用 `rk_mkbootcard setboot` 換上 |
-| 卡上 U-Boot DT 加一支電位固定的 `cd-gpios` | 卡上 U-Boot 不看偵測 | **23:40 做好、驗過**：`uboot_delay3_cdfix.img`（sha256 `941a0bca…`），用 GPIO0_D6（沒有實體腳、讀值固定 0）；還沒寫卡，見 6.2 |
+| 卡上 U-Boot DT 加一支電位固定的 `cd-gpios` | 卡上 U-Boot 不看偵測 | **23:20 做好、驗過**：`uboot_delay3_cdfix.img`（sha256 `941a0bca…`），用 GPIO0_D6（沒有實體腳、讀值固定 0）；還沒寫卡，見 6.2 |
 | 卡上 SPL 同樣改 | BootROM 直接開機時的 SPL | SPL 在 IDB 裡，要重新打包 IDB，風險最大。建議最後才做 |
 | eMMC 的 SPL | Config7 這條路 | eMMC 照規定不寫，所以改不了；這條路一定要偵測回報「有卡」 |
 
