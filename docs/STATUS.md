@@ -9,7 +9,7 @@
 - **直接 SD 開機（Config8）也通了**：rkb2 改了開機設定後，BootROM 直接執行卡上的第一階段程式，**SD 映像不用改**。
 - **MYTEK 卡**：根因是卡在 High-Speed 模式用下降緣送資料、延遲太長；cosim 改韌體後，**第 0 級（不開輸出選項）**定為最終版，2、3 號卡全部通過驗收。1 號卡的「修正版 FW」還在查。
 
-- **12-14 fx6（卡 2、3 重開）**：卡 2 已製卡。現在的映像只會跑 HS 50 MHz／3.3 V（DT 沒開 UHS、LDO5 鎖 3.3 V），測不到 fx6 的 SDR104；UHS 版 boot 分區檔已做好、驗證過，還沒上卡（寫卡要 Andrew 逐張同意）。見 `docs/reports/026`。
+- **12-14 fx6（卡 2、3 重開）**：卡 2 已製卡。現在的映像只會跑 HS 50 MHz／3.3 V（DT 沒開 UHS、LDO5 鎖 3.3 V），測不到 fx6 的 SDR104；UHS 版 boot 分區檔已做好、驗證過，還沒上卡。**12-15 Andrew：卡 2 的控制器 SD 介面只能用 3.3 V → 這類卡不做 UHS，只測 HS 3.3 V。** 12-15 卡 2 第一次開機：卡槽偵測時有時無，偵測到那次 rootfs journal checksum 錯 → kernel panic，待唯讀比對。見 `docs/reports/026`。
 - **12-10 卡 1、卡 3 掉卡後修復**：開機區都沒壞，只有檔案系統沒正常卸載；用製卡工具 1.5 的 `check`／`repair` 修好。
 
 ## 2. 開機（Plan 1）
@@ -28,7 +28,7 @@
 Config7（原本）：BootROM → eMMC 第 64 磁區（DDR v1.09 + SPL v1.07）→ SPL 先找 TF 卡 → 卡上 U-Boot → 卡上 kernel／rootfs
                  沒插卡：SPL 改載 eMMC 的 U-Boot → Android 13
 Config8（直接 SD）：BootROM → 卡上第 64 磁區（DDR v1.09 + 卡上 SPL）→ 卡上 U-Boot → 卡上 kernel／rootfs
-                 沒偵測到卡：BootROM 改讀 eMMC → Android（12-15 rkb1 實測；卡在但 IDB 壞的情況未測）
+                 沒插卡：未確認（12-15 rkb1 當天 BootROM 一律先讀 eMMC，那次的資料不算數）
 ```
 
 - DDR 初始化在 eMMC 與卡上是**同一份**（sha256 相同）；只有 SPL 不同。
@@ -60,6 +60,6 @@ Config8（直接 SD）：BootROM → 卡上第 64 磁區（DDR v1.09 + 卡上 SP
 1. 3 號卡 12-10 在 rkb2 執行中被拔出、rootfs 受損，已重新製卡；下次開機補標籤。
 2. 2 號卡第 0 級加溫測試：Andrew 指示先擱置，要做時他再說。
 3. 三張卡交給 Andrew 插到 F103-AN，讓 cosim 唯讀確認卡上韌體版本。
-4. ~~Config8 不插卡上電~~（12-15 rkb1 實測：沒偵測到卡時開 eMMC 的 Android，不是 MaskROM）；還沒測：卡在但卡上 IDB 壞掉時會不會也退回 eMMC。ADC 調回 796 附近後再開一次。
+4. Config8 不插卡上電會怎樣：還沒確認。12-15 rkb1 Linux 讀 ADC 830，但 BootROM 每次都先讀 eMMC（插 SanDisk 也一樣），原因待查（BootROM 取樣當下的電壓？跳線？）。ADC 調回 796 附近後再開一次。
 5. 若需要從卡上系統存取 eMMC：現在可以先用 `rk_emmc on`（唯讀，不改卡）；永久修是卡上 DT 補 eMMC pinctrl。修法、驗證步驟、風險與 ADC 跳線電阻建議已擬好：[reports/025](reports/025_claude_to_andrew_config8_emmc_dt_adc.md)（還沒動手）。
 6. `kmsg_logger.py` 在 mmc 除錯訊息全開時會漏記錄，待改。

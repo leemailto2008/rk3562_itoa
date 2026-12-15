@@ -71,7 +71,7 @@ UHS 版改的 3 處：
 |---|---|---|---|
 | 1 | 卡 2 從 rkb1 讀卡機拿出來，放進某塊板子的卡槽開機（rkb1 要先把 SanDisk 拿出來；rkb2 也可以，但 Config 未知） | 不寫 | 換卡、決定用哪塊板子 |
 | 2 | 卡 2 在 HS 下跑 `sd_fx6_check.sh` 和 `sd_reinit.py --readonly`；卡 1 也跑一次當基準 | 不寫 | 換卡 |
-| 3 | 卡 2 的 boot 分區換成 UHS 100 MHz 版。**最快的做法**：卡 2 現在就在 rkb1 讀卡機裡，用 `rk_mkbootcard setboot --dev sda --confirm sda-124824576 --boot /opt/rk_bootcard/uhs/boot_uhs_100m.bin`（寫完讀回比對；還原就寫 `boot_std.bin`，檔案都已經放在 rkb1 上）。卡已經在別的板子開機時，改用 `sd_boot_swap.sh` | **只寫 boot 分區** | **逐張同意** |
+| 3 | ~~（12-15 取消：Andrew 說卡 2 用的控制器，SD 介面只能用 3.3 V，所以這類卡不跑 UHS 1.8 V。第 3、4 項不做，第 2 項的 HS 3.3 V 測試照做）~~ 卡 2 的 boot 分區換成 UHS 100 MHz 版。**最快的做法**：卡 2 現在就在 rkb1 讀卡機裡，用 `rk_mkbootcard setboot --dev sda --confirm sda-124824576 --boot /opt/rk_bootcard/uhs/boot_uhs_100m.bin`（寫完讀回比對；還原就寫 `boot_std.bin`，檔案都已經放在 rkb1 上）。卡已經在別的板子開機時，改用 `sd_boot_swap.sh` | **只寫 boot 分區** | **逐張同意** |
 | 4 | UHS 開機：看是否進 SDR104／1.8 V，再跑第 2 項的兩支腳本；過了再試 150 MHz | 不寫 | — |
 | 5 | 卡 3 到手後照 2～4 做 | 製卡時寫 | 換卡、同意寫卡 |
 
