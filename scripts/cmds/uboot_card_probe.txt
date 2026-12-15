@@ -1,0 +1,5 @@
+# 只讀：看 U-Boot 認不認得卡槽裡的卡（卡 2，fx6）
+mmc list
+mmc dev 1  ##timeout=15
+mmc info  ##timeout=15
+mmc part  ##timeout=15

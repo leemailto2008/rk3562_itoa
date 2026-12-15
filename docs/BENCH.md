@@ -5,7 +5,7 @@
 | 暱稱 | 串口 | 串口 hub（我／Andrew） | adb | 開機設定 | 平常用途 |
 |---|---|---|---|---|---|
 | rkb1 | COM4（FTDI，115200） | 7000 ／ 7001 | Type-C J3 接電腦（卡上 Debian 也有 adb，USB 2207:0006；12-15 實測正常） | **Config8（12-14 起，ADC 830；原本 Config7、681）** | 製卡（USB 讀卡機）、修卡（`rk_mkbootcard check／repair`）、量測 |
-| rkb2 | COM17（CH343，115200） | 7010 ／ 7011 | 沒接 Type-C；經 rkb1＋LAN | **平常放 Config8**（ADC 829；可切回 Config7） | 照產品方式直接從 SD 開機，測卡 |
+| rkb2 | COM99（FTDI，115200；12-15 起，舊的 CH343／COM17 已換掉） | 7010 ／ 7011 | 沒接 Type-C；經 rkb1＋LAN | **平常放 Config8**（ADC 829；可切回 Config7） | 照產品方式直接從 SD 開機，測卡 |
 
 - 用 CPU serial 認板子（`scripts/board_id.py`），不要用 COM 號碼，也不要用卡（卡會換板子）。序號在本機的 `boards.json`。
 - 兩塊板子的 eMMC 都是原廠 Android 13，**不寫**。

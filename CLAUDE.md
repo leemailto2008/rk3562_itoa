@@ -40,3 +40,11 @@
 - **Windows UTF-8 防爆**：所有 Python CLI 腳本開頭需重導向 UTF-8 stdout/stderr，避免繁體中文 Windows (CP950) 引發 `UnicodeEncodeError`。
 - 詳見 `.claude/rules/handoff_protocol.md` 與 `.claude/rules/rk3562_hardware.md`。
 
+## 6. 工作方法與回報 (Working Method) — 2026-12-15 依 Andrew 指正新增
+- **完整條文在 `.claude/rules/working_method.md`，每次回報前照它檢查一次。** 最常犯的幾條：
+  - **量了才報**：板子的狀態當下實測再寫。不問 Andrew 板子上量得到的事。
+  - **對照組在結論之前**：只看到一次的寫「觀察到」，被推翻就立刻更正。
+  - **不加料**：只做被要求的那一步。「還原」也算動作，要先問。他的決定照做，疑慮用一兩句講完。
+  - **只問他才能決定的事**：寫卡、接線、現場事實。要他決定的事集中放在最後一節「要你決定」，不寫「要不要我…」。
+  - **GitLab 讀到最後一頁**，用 note id 過濾，不用「最後幾則」。
+
