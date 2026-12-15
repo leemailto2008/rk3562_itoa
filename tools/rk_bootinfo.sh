@@ -134,7 +134,13 @@ for ctrl in $SD_CTRL $EMMC_CTRL; do
         done
     done
     if [ -z "$card" ]; then
-        echo "$label：沒有卡"
+        why=""
+        # eMMC 腳位（GPIO1_A0 = EMMC_D0）還是 GPIO 就是 Config8 沒人切腳位（TRM Part1 p.271、p.1322）
+        if [ "$ctrl" = "$EMMC_CTRL" ] && command -v io >/dev/null 2>&1; then
+            a=$(io -4 -r 0xff060000 2>/dev/null | awk '{print $2}')
+            [ -n "$a" ] && [ $(( 0x$a & 0xf )) -eq 0 ] && why="（腳位還是 GPIO：SD 開機時沒人切過去；要看 eMMC 用 rk_emmc on，唯讀）"
+        fi
+        echo "$label：沒有卡$why"
         continue
     fi
     clk=""

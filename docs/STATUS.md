@@ -34,7 +34,7 @@ Config8（直接 SD）：BootROM → 卡上第 64 磁區（DDR v1.09 + 卡上 SP
 - DDR 初始化在 eMMC 與卡上是**同一份**（sha256 相同）；只有 SPL 不同。
 - 分辨從哪裡開：kernel cmdline 的 `androidboot.fwver` 有 `spl-v1.07` = eMMC 的 SPL；沒有 = 卡上的 SPL。`rk_bootinfo` 直接印出來。
 - ADC（`SARADC0_BOOT`）：Config7 實測 680～681（標稱 683）；rkb2 的 Config8 實測 829（標稱 796，下一格 Config9「Do Not Use」910），餘裕偏小，Andrew 自行調整。
-- **Config8 時 Linux 看不到 eMMC**：卡上 kernel 的 DT 裡 eMMC 節點沒有 pinctrl，腳位要靠 BootROM 讀過 eMMC 才會設好（推論，暫存器未讀）。要從卡上系統存取 eMMC 時，卡上 DT 要補 eMMC pinctrl。
+- **Config8 時 Linux 看不到 eMMC（12-15 在 rkb1 實測確認）**：eMMC 的腳位停在 GPIO（TRM Part1 p.271、p.1322～1323），因為卡上 kernel 的 DT 裡 eMMC 節點沒有 pinctrl，而 Config8 時 BootROM 不碰 eMMC。在執行中切腳位＋重綁驅動後，eMMC 以 HS400ES 200 MHz 出現。工具是 `rk_emmc on`（一律唯讀）；永久修要在卡上 DT 補 pinctrl。
 
 ## 3. MYTEK 卡（59.5 GB SDXC，卡內控制器韌體由 cosim 負責）
 
@@ -61,5 +61,5 @@ Config8（直接 SD）：BootROM → 卡上第 64 磁區（DDR v1.09 + 卡上 SP
 2. 2 號卡第 0 級加溫測試：Andrew 指示先擱置，要做時他再說。
 3. 三張卡交給 Andrew 插到 F103-AN，讓 cosim 唯讀確認卡上韌體版本。
 4. Config8 不插卡上電，確認停在 USB MaskROM（救援路徑）；ADC 調回 796 附近後再開一次。
-5. 若需要從卡上系統存取 eMMC：卡上 DT 補 eMMC pinctrl。修法、驗證步驟、風險與 ADC 跳線電阻建議已擬好：[reports/025](reports/025_claude_to_andrew_config8_emmc_dt_adc.md)（還沒動手）。
+5. 若需要從卡上系統存取 eMMC：現在可以先用 `rk_emmc on`（唯讀，不改卡）；永久修是卡上 DT 補 eMMC pinctrl。修法、驗證步驟、風險與 ADC 跳線電阻建議已擬好：[reports/025](reports/025_claude_to_andrew_config8_emmc_dt_adc.md)（還沒動手）。
 6. `kmsg_logger.py` 在 mmc 除錯訊息全開時會漏記錄，待改。

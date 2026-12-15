@@ -9,8 +9,9 @@
 | 工具 | 用途 | 寫 |
 |---|---|---|
 | `rk_bootinfo.sh` | 顯示 ADC 開機設定（Config）、BootROM／U-Boot／rootfs 各從哪裡來、兩個儲存裝置第 64 磁區有沒有開機程式、卡的標籤。Debian 與 Android 都能跑 | 唯讀 |
-| `rk_mkbootcard.sh` | 在 rkb1 上用 USB 讀卡機做開機卡：`list` 顯示確認碼 → `write --dev sdX --confirm <碼> --image …`；寫完讀回比對 sha256、擴充 rootfs、fstab 改 by-path、裝 `rk_bootinfo` | 卡 |
+| `rk_mkbootcard.sh` | 在 rkb1 上用 USB 讀卡機做開機卡：`list` 顯示確認碼 → `write --dev sdX --confirm <碼> --image …`；寫完讀回比對 sha256、擴充 rootfs、fstab 改 by-path、裝 `rk_bootinfo`、`rk_emmc`（1.7） | 卡 |
 | `rk_mkbootcard.sh check／repair`（1.5） | `check`：分區表、開機區（IDB／uboot／boot）和映像比對、讀取測試、檔案系統，最後一行 `CHECK_RESULT=OK／FIX／REMAKE`。`repair --confirm <碼>`：寫回開機區、fsck；`--allow-remake` 時整張重做 | check 唯讀；repair 寫卡 |
+| `rk_emmc.sh` | Config8（SD 開機）時讓 Linux 看到 eMMC：`status`／`on`（切 eMMC 腳位＋重綁 ff870000 驅動，整顆與分區設唯讀）／`off`（回到開機時的狀態）。只改執行中的狀態，重開機恢復；沒有讀寫模式。rk_mkbootcard 1.7 起裝到新卡 | 唯讀 |
 | `rk_mkbootcard.sh setboot`（1.6） | 只換讀卡機裡那張卡的 boot 分區（例如 `/opt/rk_bootcard/uhs/boot_uhs_100m.bin`），寫完讀回比對；還原寫 `boot_std.bin`。`check` 把 `uhs/SHA256SUMS` 裡的 boot 當已知變體 | 卡（boot 分區） |
 | `sd_fx6_check.sh` | 卡槽卡的模式（ios、vccio_sd、IO_VSEL0）、O_DIRECT 讀 2 GiB ×3、讀前後 kernel 錯誤數（cosim note 3657 第 1～3 項） | 唯讀 |
 | `rk_sdwrite.sh` | 早期的板上寫卡工具（Android／Debian 皆可），現在由 `rk_mkbootcard` 取代 | 卡 |

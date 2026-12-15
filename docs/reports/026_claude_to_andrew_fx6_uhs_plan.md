@@ -81,8 +81,16 @@ UHS 版改的 3 處：
 - **跑過 UHS 後熱重開**：卡和 LDO5 可能還停在 1.8 V，這時 BootROM／SPL 的行為沒驗證過。所以 UHS 測完一律關機，再拔插 12V。
 - 這些都不碰 eMMC。
 
-## 6. 其他觀察
-- **rkb1 現在是 Config8**：ADC 830，以前是 681。BootROM 直接從 SanDisk 開機，Linux 看不到 eMMC。是你改的嗎？我照 Config8 記錄。
-- **rkb2** 從 12-11 10:54 起沒有上電。上次確認是你說的 Config7（eMMC 開機）。
-- **電腦看不到兩塊板子的 adb**，今晚都是走串口（傳檔用 `uart_push.py`）。Type-C 接好的話，傳檔會快很多。
+## 6. 其他觀察（12-15 10:30 實測後更正）
+- **rkb1 是 Config8**：ADC 830（以前 681）。BootROM 直接從 SanDisk 開機。
+- **Config8 時 Linux 看不到 eMMC，原因已在 rkb1 上確認**：
+  - 實讀 eMMC 的 11 支腳的腳位選擇暫存器，全部還是重置值 0（GPIO）：`0xFF060000=0`、`0xFF060004=0`、`0xFF060008=0x1000`（B0～B2 = 0）。依據：TRM Part1 p.271（重置值 0 = GPIO、1 = EMMC）、p.1322～1323 Table 18-1（D0～D7 = GPIO1_A0～A7，CMD／CLK／STRB = GPIO1_B0～B2）。
+  - 也就是 SD 開機時 BootROM 不碰 eMMC，kernel DT 的 eMMC 節點又沒有 pinctrl，所以沒人把腳位切過去。控制器有 probe，只是找不到卡。
+  - 驗證：在執行中把這 11 支腳切到 eMMC，再重綁驅動，eMMC 立刻出現：HS400ES 200 MHz、8-bit、1.8 V，14.6 GiB，17 個分區，CID 和 rkb1 登記的一致。全程唯讀、不掛載，重開機就恢復。log：`logs/20261215_rkb1_emmc_iomux_test.txt`、`logs/20261215_rkb1_rk_emmc_cycle.txt`。
+  - 做成工具 `rk_emmc status|on|off`，`on` 一律唯讀。已裝在 rkb1，rk_mkbootcard 1.7 之後做的卡也會裝。`rk_bootinfo` 看不到 eMMC 時會說明原因。要永久修，就照 [025](025_claude_to_andrew_config8_emmc_dt_adc.md) 在卡上 DT 補 pinctrl（要寫卡，還沒做）。
+- **rkb2**：電腦端從 12-11 10:54 起看不到它的串口轉接器（CH343，COM17）和 USB。rkb1 從 12-14 17:12 開機以來，網路線一直沒有連線（carrier 0）。判斷是斷電或線沒接。
+- **adb：前面寫「電腦看不到兩塊板子的 adb」是錯的。**
+  - 卡上的 Debian 本來就有 adb：`usbdevice.service` 開 `ffs.adb`，USB ID 是 2207:0006。Android 的 adb 是 2207:0017。
+  - rkb1 從 12-14 17:12:01 開機起，USB 就是 `CONFIGURED`。12-15 的 `adb devices` 看得到 rkb1，我也已經用它傳檔、下指令。
+  - 錯誤原因：我在 12-14 17:09 查 adb，那時 rkb1 還沒開機（17:11:56 才開），之後沒有再查一次就寫進報告。rkb2 沒有 adb，因為它整台都不在線上。
 - **我的疏失**：今晚卡 2 正在 rkb1 串口前景寫入時，我又往同一個串口送了兩次查詢。查詢在等提示字元那一步就逾時離開了，沒有送 Ctrl+C，寫入沒有受影響（最後 `BOOTCARD_OK`）。之後串口有前景工作時，我只看 log，不送指令。

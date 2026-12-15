@@ -31,10 +31,12 @@
 #       1.4 版起，/opt/rk_bootcard 有多個映像時一定要用 --image 指定（不再自動挑最新的檔案）。
 #       1.5 版起，有 check / repair。沒給 --image 時，優先用卡上 /etc/rk_bootcard_info 記錄的映像。
 #       1.6 版起，有 setboot；check 把 $IMG_DIR/uhs/SHA256SUMS 裡的 boot 當成已知變體（不算錯）。
+#       1.7 版起，做出來的卡也裝 /usr/local/sbin/rk_emmc（Config8 時讓 Linux 唯讀看到 eMMC），
+#       來源依序找 $IMG_DIR/rk_emmc、/usr/local/sbin/rk_emmc。
 set -u
 set -o pipefail
 
-VERSION="1.6 (2026-12-14)"
+VERSION="1.7 (2026-12-15)"
 IMG_DIR="${RK_BOOTCARD_DIR:-/opt/rk_bootcard}"
 LOG_DIR=/var/log/rk_mkbootcard
 EMMC_CTRL=ff870000
@@ -276,6 +278,14 @@ cmd_write() {
     else
         say "[WARN] 找不到 rk_bootinfo，卡上不裝"
     fi
+    # Config8 時切 eMMC 腳位、唯讀看 eMMC 的指令
+    local ei emmctool=no
+    for ei in "$IMG_DIR/rk_emmc" /usr/local/sbin/rk_emmc; do [ -r "$ei" ] && break; ei=""; done
+    if [ -n "$ei" ]; then
+        mkdir -p "$mnt/usr/local/sbin" && install -m 0755 "$ei" "$mnt/usr/local/sbin/rk_emmc" && emmctool=yes
+    else
+        say "[WARN] 找不到 rk_emmc，卡上不裝"
+    fi
     {
         echo "tool=rk_mkbootcard $VERSION"
         echo "made_at=$(date -Iseconds)"
@@ -286,6 +296,7 @@ cmd_write() {
         echo "evdev_rce=$([ $keep_evdev = 1 ] && echo kept || echo disabled)"
         echo "fstab_by_path=$fixed"
         echo "rk_bootinfo=$bootinfo"
+        echo "rk_emmc=$emmctool"
     } > "$mnt/etc/rk_bootcard_info"
     local fsinfo; fsinfo=$(df -h --output=size,used,avail "$mnt" | tail -1 | tr -s ' ')
     umount "$mnt" || die "卸載 $mnt 失敗"

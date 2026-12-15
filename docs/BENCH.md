@@ -4,14 +4,14 @@
 
 | 暱稱 | 串口 | 串口 hub（我／Andrew） | adb | 開機設定 | 平常用途 |
 |---|---|---|---|---|---|
-| rkb1 | COM4（FTDI，115200） | 7000 ／ 7001 | Type-C J3 接電腦（12-14 起電腦看不到它的 adb，改走串口） | **Config8（12-14 起，ADC 830；原本 Config7、681）** | 製卡（USB 讀卡機）、修卡（`rk_mkbootcard check／repair`）、量測 |
+| rkb1 | COM4（FTDI，115200） | 7000 ／ 7001 | Type-C J3 接電腦（卡上 Debian 也有 adb，USB 2207:0006；12-15 實測正常） | **Config8（12-14 起，ADC 830；原本 Config7、681）** | 製卡（USB 讀卡機）、修卡（`rk_mkbootcard check／repair`）、量測 |
 | rkb2 | COM17（CH343，115200） | 7010 ／ 7011 | 沒接 Type-C；經 rkb1＋LAN | **平常放 Config8**（ADC 829；可切回 Config7） | 照產品方式直接從 SD 開機，測卡 |
 
 - 用 CPU serial 認板子（`scripts/board_id.py`），不要用 COM 號碼，也不要用卡（卡會換板子）。序號在本機的 `boards.json`。
 - 兩塊板子的 eMMC 都是原廠 Android 13，**不寫**。
 - Debian 下：eMMC = `mmcblk0`、TF 卡 = `mmcblk1`；Android 下：TF 卡 = `mmcblk0`、eMMC = `mmcblk2`。工具一律用控制器位址分辨（TF 卡 `ff880000`、eMMC `ff870000`）。
 - rkb2 卡槽要把卡**壓到底**才偵測得到：沒偵測到時 SPL 印 `MMC: no card present`（Config7），Config8 則串口完全沒輸出（BootROM 進 MaskROM）。
-- rkb1 在 Config8 時 Linux 看不到 eMMC（kernel DT 的 eMMC 節點沒有 pinctrl，見 to_andrew/025）。
+- Config8 時 Linux 看不到 eMMC：eMMC 的 11 支腳停在重置值 GPIO（12-15 rkb1 實讀 `0xFF060000=0`、`0xFF060004=0`、`0xFF060008` 低 12 位元 = 0；TRM Part1 p.271、p.1322～1323），kernel DT 的 eMMC 節點沒有 pinctrl。要看 eMMC 就用 `rk_emmc on`（執行中切腳位＋重綁驅動，一律唯讀，重開機恢復）；永久修見 to_andrew/025。
 - 卡槽的 SD 只跑 HS 50 MHz／3.3 V：DT 沒開 UHS，`vccio_sd`（RK817 LDO5）鎖 3.3 V，`vcc3v3_sd` 常開（不能斷電重設卡）。UHS 版 boot 分區檔在 `out/uhs/`（to_andrew/026）。
 - rkb1 的 usbmount 已永久關閉（12-10），卡插進讀卡機不會被自動掛載；要恢復用 `systemctl unmask usbmount@.service`。
 - rkb2 的串口轉接器跟著板子斷電消失，hub 會自動重開；開 hub 時加 `--wait-port` 才錄得到上電第一行。
