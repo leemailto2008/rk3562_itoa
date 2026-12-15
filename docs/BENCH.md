@@ -10,7 +10,7 @@
 - 用 CPU serial 認板子（`scripts/board_id.py`），不要用 COM 號碼，也不要用卡（卡會換板子）。序號在本機的 `boards.json`。
 - 兩塊板子的 eMMC 都是原廠 Android 13，**不寫**。
 - Debian 下：eMMC = `mmcblk0`、TF 卡 = `mmcblk1`；Android 下：TF 卡 = `mmcblk0`、eMMC = `mmcblk2`。工具一律用控制器位址分辨（TF 卡 `ff880000`、eMMC `ff870000`）。
-- rkb2 卡槽要把卡**壓到底**才偵測得到：沒偵測到時 SPL 印 `MMC: no card present`（Config7），Config8 則串口完全沒輸出（BootROM 進 MaskROM）。
+- rkb2 卡槽要把卡**壓到底**才偵測得到：沒偵測到時 eMMC 的 SPL 印 `MMC: no card present`，接著開 eMMC 的 Android；Config7 和 Config8 都一樣（Config8 是 12-15 在 rkb1 實測）。
 - Config8 時 Linux 看不到 eMMC：eMMC 的 11 支腳停在重置值 GPIO（12-15 rkb1 實讀 `0xFF060000=0`、`0xFF060004=0`、`0xFF060008` 低 12 位元 = 0；TRM Part1 p.271、p.1322～1323），kernel DT 的 eMMC 節點沒有 pinctrl。要看 eMMC 就用 `rk_emmc on`（執行中切腳位＋重綁驅動，一律唯讀，重開機恢復）；永久修見 to_andrew/025。
 - 卡槽的 SD 只跑 HS 50 MHz／3.3 V：DT 沒開 UHS，`vccio_sd`（RK817 LDO5）鎖 3.3 V，`vcc3v3_sd` 常開（不能斷電重設卡）。UHS 版 boot 分區檔在 `out/uhs/`（to_andrew/026）。
 - rkb1 的 usbmount 已永久關閉（12-10），卡插進讀卡機不會被自動掛載；要恢復用 `systemctl unmask usbmount@.service`。
@@ -46,6 +46,6 @@
 
 ## 救援
 
-- Config8 沒卡或卡壞 → 停在 USB MaskROM → 斷電切回 Config7。
+- Config8 沒偵測到卡 → BootROM 改讀 eMMC → eMMC 的 SPL（`#lxh v1.07`）→ Android（12-15 rkb1 實測，ADC 829～830，三次開機都一樣）。M1003 表寫的「SD → USB」和實測不符；RK3562 TRM 沒有寫 SARADC 怎麼選開機裝置，只有 Fig.1-1（Part1 p.13）的固定順序 SPI NAND → eMMC → SPI NOR → SD 卡 → USB。卡在、但卡上 IDB 壞掉的情況還沒測。
 - 卡上 U-Boot 壞掉（Config7）→ eMMC 的 SPL 先重試 14 次（約 1.5 分鐘）再開 eMMC 的 Android。
 - 按住 SW1 上電進 MaskROM，用 RKDevTool 燒原廠映像（手冊有流程，本板還沒實際走過）。
