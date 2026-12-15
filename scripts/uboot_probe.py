@@ -114,6 +114,12 @@ def main() -> int:
         time.sleep(0.3)
         p.pump()
         print("\n[INFO] 已停在 U-Boot =>")
+        # 連送 Ctrl+C 之後，第一個指令的第一個字常被吃掉（12-15 實測 "md.l" 變成 "d.l"）：先送一次空行、等提示字元
+        start = len(p.buf)
+        ser.write(b"\r")
+        p.wait(UBOOT_PROMPT, 2.0, start)
+        time.sleep(0.2)
+        p.pump()
         for cmd, tmo in cmds:
             start = len(p.buf)
             ser.write(cmd.encode("utf-8") + b"\r")

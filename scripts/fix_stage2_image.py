@@ -480,6 +480,71 @@ def build_sduhs_dtb(dtb: bytes, hz: int, keep_3v3: bool = False) -> bytes:
     return new
 
 
+NONRM_PROP = "non-removable"   # 字串已在 dtb（eMMC 節點 mmc@ff870000 用過）
+
+
+def build_nonrm_dtb(dtb: bytes) -> bytes:
+    """回傳新的 dtb：只在 TF 卡槽節點加一個長度 0 的 non-removable（kernel 就不看卡片偵測開關，開機時直接掃卡）。
+
+    做法同 build_sduhs_dtb：結構區 +12 bytes，名稱沿用字串區已有的字串，字串區不變。
+    """
+    (magic, total, off_struct, off_strings, off_rsv, ver, last_comp, boot_cpu,
+     size_strings, size_struct) = struct.unpack(">10I", dtb[:40])
+    if magic != 0xD00DFEED or off_struct + size_struct != off_strings or off_strings + size_strings != total:
+        die("dtb 的區塊排列不是預期的「結構區緊接字串區、字串區在最後」")
+    strings = dtb[off_strings:off_strings + size_strings]
+    key = NONRM_PROP.encode() + NUL
+    name_off = strings.find(key)
+    while name_off > 0 and strings[name_off - 1] != 0:
+        name_off = strings.find(key, name_off + 1)
+    if name_off < 0:
+        die(f"dtb 字串區沒有 {NONRM_PROP}，這個做法不適用")
+    if NONRM_PROP in fdt_tree(dtb)["/" + SD_NODE]:
+        die(f"/{SD_NODE} 已經有 {NONRM_PROP}")
+    hs_off, hs_len = fdt_prop_span(dtb, [SD_NODE], "cap-sd-highspeed")
+    if hs_len != 0:
+        die("cap-sd-highspeed 的長度不是 0，和預期不同")
+    new_prop = struct.pack(">III", FDT_PROP, 0, name_off)
+    new_struct = dtb[off_struct:hs_off] + new_prop + dtb[hs_off:off_strings]
+    new_off_strings = off_struct + len(new_struct)
+    new_total = new_off_strings + len(strings)
+    hdr = struct.pack(">10I", magic, new_total, off_struct, new_off_strings, off_rsv, ver, last_comp, boot_cpu,
+                      len(strings), len(new_struct))
+    new = hdr + dtb[40:off_struct] + new_struct + strings
+    if len(new) != new_total or new_total != total + 12:
+        die("新 dtb 長度計算有誤")
+    a, b = fdt_tree(dtb), fdt_tree(new)
+    if list(a.keys()) != list(b.keys()):
+        die("修改後節點清單不同")
+    for path in a:
+        exp = dict(a[path])
+        if path.split("/")[-1] == SD_NODE and path.count("/") == 1:
+            exp[NONRM_PROP] = b""
+        if exp != b[path]:
+            die(f"非預期的變動：{path}")
+    return new
+
+
+def make_sdnonrm(src: Path, out: Path) -> None:
+    """從映像取出 boot 分區成獨立檔，TF 卡槽加 non-removable（其他不動）。"""
+    with src.open("rb") as f:
+        hdr, parts = rv.parse_gpt(f, 1, "主")
+        boot = {p["name"]: p for p in parts}.get("boot") if hdr else None
+        if boot is None:
+            die("來源映像讀不到 boot 分區")
+        size = (boot["last"] - boot["first"] + 1) * SECTOR
+        data = rv.read_at(f, boot["first"] * SECTOR, size)
+    if size != 64 * 1024 * 1024:
+        die(f"boot 分區大小 {size}，不是預期的 64 MiB")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(data)
+    with out.open("r+b") as f:
+        patch_boot_dtb(f, 0, build_nonrm_dtb)
+    sha = hashlib.sha256(out.read_bytes()).hexdigest()
+    print(f"[OK] /{SD_NODE}：新增 {NONRM_PROP}（kernel 不看卡片偵測開關）")
+    print(f"[OK] 輸出 {out}（{size} B）sha256 {sha}")
+
+
 def patch_boot_dtb(f: BinaryIO, bo: int, builder) -> tuple[bytes, bytes]:
     """在 boot 分區（從檔案位移 bo 開始）裡，用 builder(dtb) 產生新 dtb，同步寫入 FIT fdt 與 RSCE rk-kernel.dtb，
     並更新 FIT data-size、RSCE 大小與 hash、FIT 兩個 sha256。回傳 (舊 dtb, 新 dtb)。"""
@@ -623,8 +688,16 @@ def main() -> int:
     u.add_argument("--out", type=Path, required=True, help="輸出的 boot 分區檔（64 MiB）")
     u.add_argument("--hz", type=int, required=True, help="TF 卡槽時脈上限，例如 100000000／150000000")
     u.add_argument("--keep-3v3", action="store_true", help="LDO5 維持鎖 3.3 V（只開 UHS 旗標，用來看卡回不回 S18A=1）")
+    n = sub.add_parser("sdnonrm")
+    n.add_argument("--src", type=Path, required=True, help="來源映像（只讀）")
+    n.add_argument("--out", type=Path, required=True, help="輸出的 boot 分區檔（64 MiB）")
     args = ap.parse_args()
 
+    if args.cmd == "sdnonrm":
+        if args.src.resolve() == args.out.resolve() or "wk_antigravity" in str(args.out.resolve()):
+            die("輸出不可覆蓋來源，也不可在 wk_antigravity/")
+        make_sdnonrm(args.src, args.out)
+        return 0
     if args.cmd == "sduhs":
         if not 50_000_000 <= args.hz <= 200_000_000:
             die("--hz 要在 50000000–200000000 之間")
