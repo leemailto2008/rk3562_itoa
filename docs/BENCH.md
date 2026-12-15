@@ -12,7 +12,8 @@
 - Debian 下：eMMC = `mmcblk0`、TF 卡 = `mmcblk1`；Android 下：TF 卡 = `mmcblk0`、eMMC = `mmcblk2`。工具一律用控制器位址分辨（TF 卡 `ff880000`、eMMC `ff870000`）。
 - rkb2 卡槽要把卡**壓到底**才偵測得到：沒偵測到時 eMMC 的 SPL 印 `MMC: no card present`，接著開 eMMC 的 Android。
 - Config8 時 Linux 看不到 eMMC：eMMC 的 11 支腳停在重置值 GPIO（12-15 rkb1 實讀 `0xFF060000=0`、`0xFF060004=0`、`0xFF060008` 低 12 位元 = 0；TRM Part1 p.271、p.1322～1323），kernel DT 的 eMMC 節點沒有 pinctrl。要看 eMMC 就用 `rk_emmc on`（執行中切腳位＋重綁驅動，一律唯讀，重開機恢復）；永久修見 to_andrew/025。
-- 卡槽的 SD 只跑 HS 50 MHz／3.3 V：DT 沒開 UHS，`vccio_sd`（RK817 LDO5）鎖 3.3 V，`vcc3v3_sd` 常開（不能斷電重設卡）。UHS 版 boot 分區檔在 `out/uhs/`（to_andrew/026）。
+- 卡槽的 SD 只跑 HS 50 MHz／3.3 V：DT 沒開 UHS，`vccio_sd`（RK809 LDO5）鎖 3.3 V，`vcc3v3_sd`（RK809 SWITCH_REG2）常開（不能斷電重設卡）。
+- **電路圖 M1003 V1.3 和板子不完全一樣**（12-15 查到）：板上 PMIC 是 RK809（kernel DT `rockchip,rk809`、U-Boot 印 `PMIC: RK8090`），電路圖 p.19 畫 RK817；電路圖 p.12／p.20 的 GPIO0_A7 = `SDMMC_PWREN_L`（卡電源 PMOS Q2201），但 kernel DT 把 GPIO0_A7 當 LCD reset、實測輸出高電位，卡照常運作。偵測腳 GPIO0_A4（`SDMMC0_DET_L`）和實測一致。引用電路圖前先和 DT 或實測對照。UHS 版 boot 分區檔在 `out/uhs/`（to_andrew/026）。
 - rkb1 的 usbmount 已永久關閉（12-10），卡插進讀卡機不會被自動掛載；要恢復用 `systemctl unmask usbmount@.service`。
 - rkb2 的串口轉接器跟著板子斷電消失，hub 會自動重開；開 hub 時加 `--wait-port` 才錄得到上電第一行。
 

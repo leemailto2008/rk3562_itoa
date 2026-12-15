@@ -13,6 +13,7 @@
 | `rk_mkbootcard.sh check／repair`（1.5） | `check`：分區表、開機區（IDB／uboot／boot）和映像比對、讀取測試、檔案系統，最後一行 `CHECK_RESULT=OK／FIX／REMAKE`。`repair --confirm <碼>`：寫回開機區、fsck；`--allow-remake` 時整張重做 | check 唯讀；repair 寫卡 |
 | `rk_emmc.sh` | Config8（SD 開機）時讓 Linux 看到 eMMC：`status`／`on`（切 eMMC 腳位＋重綁 ff870000 驅動，整顆與分區設唯讀）／`off`（回到開機時的狀態）。只改執行中的狀態，重開機恢復；沒有讀寫模式。rk_mkbootcard 1.7 起裝到新卡 | 唯讀 |
 | `rk_mkbootcard.sh setboot`（1.6） | 只換讀卡機裡那張卡的 boot 分區（例如 `/opt/rk_bootcard/uhs/boot_uhs_100m.bin`），寫完讀回比對；還原寫 `boot_std.bin`。`check` 把 `uhs/SHA256SUMS` 裡的 boot 當已知變體 | 卡（boot 分區） |
+| `rk_mkbootcard.sh setuboot`（1.8） | 只換 uboot 分區（例如 `/opt/rk_bootcard/uboot/uboot_delay3_cdfix.img`），檢查 4 MiB、前後兩份 FIT 一樣、寫完讀回比對；還原寫 `uboot_delay3.img`。`check` 把 `uboot/SHA256SUMS` 裡的 uboot 當已知變體 | 卡（uboot 分區） |
 | `sd_fx6_check.sh` | 卡槽卡的模式（ios、vccio_sd、IO_VSEL0）、O_DIRECT 讀 2 GiB ×3、讀前後 kernel 錯誤數（cosim note 3657 第 1～3 項） | 唯讀 |
 | `rk_sdwrite.sh` | 早期的板上寫卡工具（Android／Debian 皆可），現在由 `rk_mkbootcard` 取代 | 卡 |
 | `sd_card_level.sh` | 一張卡、一個韌體延遲級的整套量測：週期、50 MHz 轉換區細掃、讀 4 GiB、各頻率掃描（含 cosim 的停止規則） | RAM |
@@ -44,6 +45,8 @@
 | `uboot_sd_erase_uboot.py` | 在卡上 U-Boot 清掉卡上的 U-Boot 區（測 SPL 退回 eMMC 的路徑）；會寫卡 |
 | `board_id.py`、`boardreg.py` | 認出目前是哪塊板子；暱稱 ↔ CPU serial（讀 `boards.json`） |
 | `boot_timeline.py` | 把 hub log 整理成「每次開機一列」：SPL 是誰、找 U-Boot 的過程、Bootdev、系統、SD 卡、eMMC、rootfs、I/O error、掉卡、panic |
+| `boot_log_segments.py` | 把 hub log 從 DDR 開機行切成一次一次的開機，列出 DDR／SPL（eMMC 的 `#lxh v1.07` 或卡上的 `20:22:37`）／U-Boot／kernel 走到哪、卡片偵測和 mmc 訊息；hub 停過好幾天時用 `--start-line` 指定日期起點 |
+| `rkb2_emmc2sd_loop.py` | rkb2 Config7 自動重開 N 輪並分類（A SPL 沒偵測到卡／B 卡上 U-Boot 認不到卡／C kernel 沒認到卡／D 開進卡上 Debian／X 其他），全程唯讀。`--swap`：先串口關機、看到 `reboot: Power down` 才叫人換卡，第 1 輪用換卡後的冷開機；`--shutdown-only`、`--cold-first` |
 
 ### rkb2（沒有 Type-C）
 | 腳本 | 用途 |
@@ -65,7 +68,9 @@
 ### 映像與文件
 | 腳本 | 用途 |
 |---|---|
-| `fix_stage2_image.py` | 產生 Stage 2 修正版映像、改 SD 時脈／相位、打包；`sduhs` 產生開 UHS（sd-uhs-sdr104、LDO5 1.8 V）的 64 MiB boot 分區檔給 `sd_boot_swap.sh` |
+| `fix_stage2_image.py` | 產生 Stage 2 修正版映像、改 SD 時脈／相位、打包；`sduhs` 產生開 UHS（sd-uhs-sdr104、LDO5 1.8 V）的 64 MiB boot 分區檔給 `sd_boot_swap.sh`；`sdnonrm` 產生 kernel 不看偵測腳（`non-removable`）的 boot 檔 |
+| `make_uboot_cdfix.py` | 產生卡上 U-Boot 不看偵測腳的 uboot.img：FIT 內 U-Boot dtb 的 `/mmc@ff880000` 加 `cd-gpios = <GPIO0 30 0>`（GPIO0_D6 沒有實體腳、讀值固定 0）；最小改動，自動驗證其他 image 不變、sha256 重算、前後兩份一樣；`--check` 只檢查 |
+| `fdt_lite.py` | 只用標準庫的 dtb 讀寫與 dts 風格輸出（本機沒有 dtc 時用） |
 | `review_sd_image.py`、`inspect_sd_image.py` | 唯讀審查 SD 映像（GPT、IDB、FIT、DTB、bootargs） |
 | `boot_setting_probe.py` | 唯讀解析 Rockchip 映像裡和開機裝置有關的設定（`boot_setting.md` 的依據） |
 | `dt_plan_diff.py`、`build_plan_images.sh`、`build_stage1_payload.py` | DT 比較、產生各方案映像、Stage 1 載荷 |

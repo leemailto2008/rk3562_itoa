@@ -13,7 +13,16 @@
      X  其他／逾時
   3. 每輪一行寫進 log，最後印統計。
 
-用法：python rkb2_emmc2sd_loop.py --card 卡1 --rounds 30
+用法：
+  python rkb2_emmc2sd_loop.py --card 卡1 --rounds 30             # 板子已開著，直接熱重開 30 輪
+  python rkb2_emmc2sd_loop.py --card 卡3 --rounds 30 --swap      # 換卡用（12-16 起）：
+      1) 先從串口讓 rkb2 正常關機，看到 "reboot: Power down" 才印「可以換卡」
+      2) 等 Andrew 拔 12V → 換卡、壓到底 → 插回 12V（最多等 --power-wait 秒）
+      3) 第 1 輪就是這次冷開機（不送 reboot），第 2 輪起熱重開
+  python rkb2_emmc2sd_loop.py --shutdown-only                     # 只關機，不跑
+  --cold-first：不關機，直接等下一次上電當第 1 輪（板子已經關好時用）
+第一次 D 會記下卡上 /etc/rk_bootcard_info（made_at、image），用來確認插的是哪一張卡；
+每次 D 都讀 SDMMC_CDETECT（0xFF880050 bit0，0=有卡，TRM Part1 p.1236）。
 """
 from __future__ import annotations
 
@@ -121,12 +130,60 @@ def classify(log: bytes) -> tuple[str, str]:
         return "X", "開了 Android，但沒看到 SPL 判斷"
     if "ddrconfig" not in t:
         return "X", "沒有開機輸出"
+    if "U-Boot SPL" not in t and re.search(r"(^|\n)out\r?\n", t):
+        return "X", "DDR 跑完（out）但沒有 SPL 輸出"
     return "X", "未分類"
 
 
-def wait_boot(hub: Hub, timeout: float) -> bytes:
-    """收開機 log，直到出現終點：Android／Debian shell、卡上 U-Boot 放棄、kernel 等不到 rootfs。"""
+DDR_BANNER = re.compile(rb"DDR [0-9a-f]+ typ")
+
+
+def shutdown(hub: Hub, say) -> bool:
+    """從串口讓 rkb2 正常關機；看到 reboot: Power down 才回 True。"""
+    state = current_state(hub, tries=3)
+    say(f"目前狀態：{state}")
     start = len(hub.buf)
+    if state == "debian":
+        hub.send("sync; poweroff\r")
+    elif state == "android":
+        hub.send("sync; reboot -p\r")
+    elif state == "uboot":
+        say("停在 U-Boot：沒有在讀寫卡，可以直接拔 12V 換卡")
+        return True
+    else:
+        say("認不出目前狀態，不送關機指令；請先看串口")
+        return False
+    end = time.time() + 90
+    while time.time() < end:
+        hub.read(0.5)
+        if b"reboot: Power down" in hub.buf[start:]:
+            say("看到 reboot: Power down，可以拔 12V、換卡了")
+            return True
+    say("90 秒內沒看到 reboot: Power down，先不要拔電，請看串口")
+    return False
+
+
+def wait_power_on(hub: Hub, timeout: float, say) -> int | None:
+    """等下一次上電的 DDR 開機行，回傳它在 hub.buf 的位置；逾時回 None。"""
+    start = len(hub.buf)
+    end = time.time() + timeout
+    next_note = time.time() + 120
+    while time.time() < end:
+        hub.read(0.5)
+        m = DDR_BANNER.search(hub.buf, start)
+        if m:
+            say("看到上電（DDR 初始化），開始記錄第 1 輪（冷開機）")
+            return m.start()
+        if time.time() > next_note:
+            say("還在等上電：拔 12V → 換卡、壓到底 → 插回 12V")
+            next_note = time.time() + 120
+    return None
+
+
+def wait_boot(hub: Hub, timeout: float, start: int | None = None) -> bytes:
+    """收開機 log，直到出現終點：Android／Debian shell、卡上 U-Boot 放棄、kernel 等不到 rootfs。"""
+    if start is None:
+        start = len(hub.buf)
     end = time.time() + timeout
     nudged = 0.0
     while time.time() < end:
@@ -163,8 +220,11 @@ def debian_checks(hub: Hub, read_regs: bool) -> str:
         "sed -n '1p;7,8p;10p' /sys/kernel/debug/mmc1/ios",
         "dd if=/dev/mmcblk1 of=/dev/null bs=1M count=256 iflag=direct 2>&1 | tail -n 1",
         "dmesg | grep -ciE 'mmc1.*(error|timeout|crc)'",
+        "printf 'CDETECT='; io -4 -r 0xff880050 | awk '{print $2}'",
     ]
     if read_regs:
+        # 卡的身分：rk_mkbootcard 做卡時寫的紀錄（made_at 區分卡 1／2／3 的重做時間）
+        cmds.append("grep -E '^(made_at|image|tool)' /etc/rk_bootcard_info 2>/dev/null || echo 'rk_bootcard_info=（沒有）'")
         cmds.append("for f in name date cid csd scr ocr ssr dsr; do printf '%s=' $f; cat /sys/bus/mmc/devices/mmc1:*/$f 2>/dev/null || echo -; done")
     out = []
     for c in cmds:
@@ -175,13 +235,22 @@ def debian_checks(hub: Hub, read_regs: bool) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--card", required=True, help="卡的名字，只用來記錄，例如 卡1")
+    ap.add_argument("--card", default="", help="卡的名字，只用來記錄，例如 卡1")
     ap.add_argument("--rounds", type=int, default=30)
     ap.add_argument("--port", default="127.0.0.1:7010")
     ap.add_argument("--boot-timeout", type=float, default=150.0)
+    ap.add_argument("--swap", action="store_true", help="先關機給 Andrew 換卡，第 1 輪用換卡後的冷開機")
+    ap.add_argument("--cold-first", action="store_true", help="不關機，等下一次上電當第 1 輪")
+    ap.add_argument("--shutdown-only", action="store_true", help="只讓 rkb2 正常關機")
+    ap.add_argument("--power-wait", type=float, default=1800.0, help="等上電最多幾秒（預設 30 分鐘）")
     args = ap.parse_args()
     host, port = args.port.split(":")
     hub = Hub(host, int(port))
+    if args.shutdown_only:
+        ok = shutdown(hub, lambda m: print(f"[{datetime.now():%H:%M:%S}] {m}"))
+        return 0 if ok else 1
+    if not args.card:
+        ap.error("要給 --card（例如 --card 卡3）")
     log_path = LOG_DIR / f"{datetime.now():%Y%m%d_%H%M%S}_emmc2sd_loop_{args.card}.txt"
     raw_path = log_path.with_suffix(".raw.log")
     counts: dict[str, int] = {}
@@ -194,11 +263,24 @@ def main() -> int:
             log.flush()
 
         say(f"rkb2 Config7 eMMC→SD 測試：{args.card}，{args.rounds} 輪（唯讀）")
+        cold_start: int | None = None
+        if args.swap or args.cold_first:
+            if args.swap and not shutdown(hub, say):
+                say("沒有確認關機，停止")
+                return 1
+            cold_start = wait_power_on(hub, args.power_wait, say)
+            if cold_start is None:
+                say(f"{args.power_wait:.0f} 秒內沒看到上電，停止")
+                return 1
         for i in range(1, args.rounds + 1):
-            state = current_state(hub)
-            how = trigger_reboot(hub, state)
-            mark = len(hub.buf)
-            boot = wait_boot(hub, args.boot_timeout)
+            if i == 1 and cold_start is not None:
+                state, how, mark = "off", "冷開機", cold_start
+                boot = wait_boot(hub, args.boot_timeout, start=cold_start)
+            else:
+                state = current_state(hub)
+                how = trigger_reboot(hub, state)
+                mark = len(hub.buf)
+                boot = wait_boot(hub, args.boot_timeout)
             raw.write(hub.buf[mark:])
             raw.flush()
             cls, note = classify(boot)

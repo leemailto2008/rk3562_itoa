@@ -14,6 +14,8 @@
 #       需要整張重做（分區表不對、讀取錯誤、新開的卡）時，加 --allow-remake 才會接著做 write。
 #   rk_mkbootcard setboot --dev sdX --confirm <確認碼> --boot <boot 分區檔>
 #       只換 boot 分區（例如 $IMG_DIR/uhs/boot_uhs_100m.bin），寫完讀回比對；還原用 boot_std.bin。
+#   rk_mkbootcard setuboot --dev sdX --confirm <確認碼> --uboot <uboot 分區檔>
+#       只換 uboot 分區（例如 $IMG_DIR/uboot/uboot_delay3_cdfix.img），寫完讀回比對；還原用 uboot_delay3.img。
 #
 # 映像放在 /opt/rk_bootcard/<名稱>.img.gz，旁邊要有 <名稱>_manifest.txt
 # （image_bytes= / image_sha256= ，由 PC 端 fix_stage2_image.py package 產生）。
@@ -33,10 +35,11 @@
 #       1.6 版起，有 setboot；check 把 $IMG_DIR/uhs/SHA256SUMS 裡的 boot 當成已知變體（不算錯）。
 #       1.7 版起，做出來的卡也裝 /usr/local/sbin/rk_emmc（Config8 時讓 Linux 唯讀看到 eMMC），
 #       來源依序找 $IMG_DIR/rk_emmc、/usr/local/sbin/rk_emmc。
+#       1.8 版起，有 setuboot（只換 uboot 分區）；check 把 $IMG_DIR/uboot/SHA256SUMS 裡的 uboot 當成已知變體。
 set -u
 set -o pipefail
 
-VERSION="1.7 (2026-12-15)"
+VERSION="1.8 (2026-12-15)"
 IMG_DIR="${RK_BOOTCARD_DIR:-/opt/rk_bootcard}"
 LOG_DIR=/var/log/rk_mkbootcard
 EMMC_CTRL=ff870000
@@ -459,6 +462,9 @@ do_check() {
         elif [ "$name" = boot ] && [ -r "$IMG_DIR/uhs/SHA256SUMS" ] && grep -q "^$got " "$IMG_DIR/uhs/SHA256SUMS"; then
             # 1.6：已知的 boot 變體（例如 UHS 版），不算錯
             say "      $name（第 $s 磁區起 $c 個）是已知變體 $(grep "^$got " "$IMG_DIR/uhs/SHA256SUMS" | awk '{print $2}')  ${got:0:16}"
+        elif [ "$name" = uboot ] && [ -r "$IMG_DIR/uboot/SHA256SUMS" ] && grep -q "^$got " "$IMG_DIR/uboot/SHA256SUMS"; then
+            # 1.8：已知的 uboot 變體（例如 cd-gpios 版），不算錯
+            say "      $name（第 $s 磁區起 $c 個）是已知變體 $(grep "^$got " "$IMG_DIR/uboot/SHA256SUMS" | awk '{print $2}')  ${got:0:16}"
         else
             say "      $name（第 $s 磁區起 $c 個）不符  卡 ${got:0:16} ／ 映像 ${ref:0:16}"
             R_BADREG+=("$item")
@@ -641,19 +647,22 @@ cmd_repair() {
     say "REPAIR_OK  /dev/$dev 修好了（開機區 ${#R_BADREG[@]} 個、檔案系統 ${#R_BADFS[@]} 個）。可以拔卡。"
 }
 
-# ======== 1.6：換 boot 分區（例如 UHS 版） ========
-cmd_setboot() {
-    local dev="" confirm="" file="" num part got want
+# ======== 1.6：換 boot 分區（例如 UHS 版）；1.8：同一套流程也換 uboot 分區 ========
+# set_partition <分區名 boot|uboot> <指令名> <還原檔> <參數…>
+set_partition() {
+    local pname=$1 cmd=$2 restore=$3; shift 3
+    local dev="" confirm="" file="" part got want tag
+    tag=$(echo "$cmd" | tr a-z A-Z)
     while [ $# -gt 0 ]; do
         case "$1" in
             --dev) dev=${2#/dev/}; shift 2 ;;
             --confirm) confirm=$2; shift 2 ;;
-            --boot) file=$2; shift 2 ;;
+            --boot|--uboot) file=$2; shift 2 ;;
             *) die "不認得的參數：$1" ;;
         esac
     done
     [ "$(id -u)" = 0 ] || die "要用 root 執行"
-    [ -n "$dev" ] && [ -n "$file" ] || die "用法：setboot --dev sdX --confirm <確認碼> --boot <boot 分區檔>"
+    [ -n "$dev" ] && [ -n "$file" ] || die "用法：$cmd --dev sdX --confirm <確認碼> --$pname <$pname 分區檔>"
     local why; why=$(target_problem "$dev")
     [ -z "$why" ] || die "/dev/$dev 不能當目標：$why"
     local tok; tok=$(token_of "$dev")
@@ -664,31 +673,39 @@ cmd_setboot() {
         grep -q "^$want  $(basename "$file")$" "$(dirname "$file")/SHA256SUMS" || die "$file 的 sha256 和旁邊 SHA256SUMS 記的不同"
     fi
     [ "$(head -c 4 "$file" | od -An -tx1 | tr -d ' ')" = d00dfeed ] || die "$file 開頭不是 FIT（d00dfeed）"
+    if [ "$pname" = uboot ]; then
+        # Rockchip uboot.img：同一份 FIT 放兩次（0 和 2 MiB），兩份要一樣
+        [ "$(stat -c %s "$file")" = $((4 * MiB)) ] || die "$file 不是 4 MiB"
+        cmp -s <(head -c $((2 * MiB)) "$file") <(tail -c $((2 * MiB)) "$file") || die "$file 前後兩份 FIT 不一樣"
+    fi
     mkdir -p "$LOG_DIR"
-    local log="$LOG_DIR/$(date +%Y%m%d_%H%M%S)_setboot_$dev.log"
+    local log="$LOG_DIR/$(date +%Y%m%d_%H%M%S)_${cmd}_$dev.log"
     exec > >(tee -a "$log") 2>&1
-    say "rk_mkbootcard $VERSION setboot  log=$log"
-    say "目標 /dev/$dev（$tok）：$(lsblk -dno SIZE,VENDOR,MODEL "/dev/$dev" | tr -s ' ')；新 boot：$file（sha256 ${want:0:16}…）"
+    say "rk_mkbootcard $VERSION $cmd  log=$log"
+    say "目標 /dev/$dev（$tok）：$(lsblk -dno SIZE,VENDOR,MODEL "/dev/$dev" | tr -s ' ')；新 $pname：$file（sha256 ${want:0:16}…）"
     prep_card "$dev"
     part=$(for p in /sys/block/"$dev"/"$dev"*; do
-        [ "$(part_name "${p##*/}")" = boot ] && echo "${p##*/}"; done | head -n 1)
-    [ -n "$part" ] || die "卡上找不到名為 boot 的分區（這張卡還沒做成開機卡？）"
-    [ $(($(cat /sys/block/"$dev"/"$part"/size) * 512)) = "$(stat -c %s "$file")" ] || die "boot 分區大小和檔案大小不同"
+        [ "$(part_name "${p##*/}")" = "$pname" ] && echo "${p##*/}"; done | head -n 1)
+    [ -n "$part" ] || die "卡上找不到名為 $pname 的分區（這張卡還沒做成開機卡？）"
+    [ $(($(cat /sys/block/"$dev"/"$part"/size) * 512)) = "$(stat -c %s "$file")" ] || die "$pname 分區大小和檔案大小不同"
     unmount_all "$dev"
     got=$(dd if="/dev/$part" bs=1M iflag=direct status=none | sha256sum | cut -c1-64)
     if [ "$got" = "$want" ]; then
         detach "$dev"
-        say "SETBOOT_OK  boot 分區已經是這一版，沒有寫入。"
+        say "${tag}_OK  $pname 分區已經是這一版，沒有寫入。"
         return 0
     fi
-    say "目前 boot sha256 ${got:0:16}…（還原：setboot --boot $IMG_DIR/uhs/boot_std.bin）"
+    say "目前 $pname sha256 ${got:0:16}…（還原：$cmd --$pname $restore）"
     dd if="$file" of="/dev/$part" bs=1M oflag=direct conv=fsync status=none || die "寫入 /dev/$part 失敗"
     got=$(dd if="/dev/$part" bs=1M iflag=direct status=none | sha256sum | cut -c1-64)
     [ "$got" = "$want" ] || die "寫完讀回 sha256 不符：$got"
     sync; blockdev --flushbufs "/dev/$dev"
     detach "$dev"
-    say "SETBOOT_OK  /dev/$part 已換成 $(basename "$file")，讀回比對相符。可以拔卡。"
+    say "${tag}_OK  /dev/$part 已換成 $(basename "$file")，讀回比對相符。可以拔卡。"
 }
+
+cmd_setboot() { set_partition boot setboot "$IMG_DIR/uhs/boot_std.bin" "$@"; }
+cmd_setuboot() { set_partition uboot setuboot "$IMG_DIR/uboot/uboot_delay3.img" "$@"; }
 
 case "${1:-}" in
     list) cmd_list ;;
@@ -696,5 +713,6 @@ case "${1:-}" in
     check) shift; cmd_check "$@" ;;
     repair) shift; cmd_repair "$@" ;;
     setboot) shift; cmd_setboot "$@" ;;
-    *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    setuboot) shift; cmd_setuboot "$@" ;;
+    *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac
