@@ -420,8 +420,9 @@ VQMMC_LDO = ["i2c@ff200000", "pmic@20", "regulators", "LDO_REG5"]   # vccio_sd =
 UHS_MIN_UV = 1_800_000
 
 
-def build_sduhs_dtb(dtb: bytes, hz: int) -> bytes:
+def build_sduhs_dtb(dtb: bytes, hz: int, keep_3v3: bool = False) -> bytes:
     """回傳新的 dtb：TF 卡槽 max-frequency=hz、加 sd-uhs-sdr104；LDO5（vccio_sd）最低電壓改成 1.8 V。
+    keep_3v3=True 時 LDO5 不動（維持鎖 3.3 V）：host 會送 S18R=1，卡若回 S18A=1，切 1.8 V 會失敗而不會真的降壓。
 
     只新增一個長度 0 的屬性（結構區 +12 bytes），名稱沿用字串區裡已有的 sd-uhs-sdr104，字串區不變。
     """
@@ -448,7 +449,8 @@ def build_sduhs_dtb(dtb: bytes, hz: int) -> bytes:
         die("LDO5 regulator-max-microvolt 不是 3.3 V 以上，和預期不同")
     work = bytearray(dtb)
     work[mf_off:mf_off + 4] = struct.pack(">I", hz)
-    work[mn_off:mn_off + 4] = struct.pack(">I", UHS_MIN_UV)
+    if not keep_3v3:
+        work[mn_off:mn_off + 4] = struct.pack(">I", UHS_MIN_UV)
     ins = hs_off  # 長度 0 的 cap-sd-highspeed 記錄結束處 = 值的位置；新屬性接在它後面
     new_prop = struct.pack(">III", FDT_PROP, 0, name_off)
     new_struct = bytes(work[off_struct:ins]) + new_prop + bytes(work[ins:off_strings])
@@ -471,7 +473,7 @@ def build_sduhs_dtb(dtb: bytes, hz: int) -> bytes:
         if path.split("/")[-1] == SD_NODE and path.count("/") == 1:
             exp["max-frequency"] = struct.pack(">I", hz)
             exp[UHS_PROP] = b""
-        elif path == ldo_path:
+        elif path == ldo_path and not keep_3v3:
             exp["regulator-min-microvolt"] = struct.pack(">I", UHS_MIN_UV)
         if exp != b[path]:
             die(f"非預期的變動：{path}")
@@ -539,7 +541,7 @@ def patch_boot_dtb(f: BinaryIO, bo: int, builder) -> tuple[bytes, bytes]:
     return fdt, new
 
 
-def make_sduhs(src: Path, out: Path, hz: int) -> None:
+def make_sduhs(src: Path, out: Path, hz: int, keep_3v3: bool = False) -> None:
     """從映像取出 boot 分區成獨立檔（給 sd_boot_swap.sh 用），再改成 UHS 版。"""
     with src.open("rb") as f:
         hdr, parts = rv.parse_gpt(f, 1, "主")
@@ -553,9 +555,10 @@ def make_sduhs(src: Path, out: Path, hz: int) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(data)
     with out.open("r+b") as f:
-        patch_boot_dtb(f, 0, lambda d: build_sduhs_dtb(d, hz))
+        patch_boot_dtb(f, 0, lambda d: build_sduhs_dtb(d, hz, keep_3v3))
     sha = hashlib.sha256(out.read_bytes()).hexdigest()
-    print(f"[OK] /{SD_NODE}：max-frequency → {hz} Hz，新增 {UHS_PROP}；LDO5（vccio_sd）min → {UHS_MIN_UV} uV")
+    ldo = "LDO5（vccio_sd）不動，維持 3.3 V" if keep_3v3 else f"LDO5（vccio_sd）min → {UHS_MIN_UV} uV"
+    print(f"[OK] /{SD_NODE}：max-frequency → {hz} Hz，新增 {UHS_PROP}；{ldo}")
     print(f"[OK] 輸出 {out}（{size} B）sha256 {sha}")
 
 
@@ -619,6 +622,7 @@ def main() -> int:
     u.add_argument("--src", type=Path, required=True, help="來源映像（只讀）")
     u.add_argument("--out", type=Path, required=True, help="輸出的 boot 分區檔（64 MiB）")
     u.add_argument("--hz", type=int, required=True, help="TF 卡槽時脈上限，例如 100000000／150000000")
+    u.add_argument("--keep-3v3", action="store_true", help="LDO5 維持鎖 3.3 V（只開 UHS 旗標，用來看卡回不回 S18A=1）")
     args = ap.parse_args()
 
     if args.cmd == "sduhs":
@@ -626,7 +630,7 @@ def main() -> int:
             die("--hz 要在 50000000–200000000 之間")
         if args.src.resolve() == args.out.resolve() or "wk_antigravity" in str(args.out.resolve()):
             die("輸出不可覆蓋來源，也不可在 wk_antigravity/")
-        make_sduhs(args.src, args.out, args.hz)
+        make_sduhs(args.src, args.out, args.hz, args.keep_3v3)
         return 0
     if args.cmd in ("boot", "sdclk", "sdphase"):
         if args.src.resolve() == args.dst.resolve():
