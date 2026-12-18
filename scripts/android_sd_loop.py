@@ -190,9 +190,15 @@ def main() -> int:
                     say("等不到上電，停止")
                     break
             else:
-                adb("reboot", timeout=20)
-                if not wait_hub(off, r"DDR [0-9a-f]+ typ", 90):
-                    say(f"第 {i} 輪：送 adb reboot 後 90 秒沒看到重開，停止")
+                restarted = False
+                for k in range(3):  # 12-18 rkb1：開機完成後不久 adb 會短暫沒反應，reboot 沒送到；30 s 沒重開就再送
+                    adb("reboot", timeout=20)
+                    if wait_hub(off, r"DDR [0-9a-f]+ typ", 30 if k < 2 else 90):
+                        restarted = True
+                        break
+                    say(f"第 {i} 輪：送 adb reboot 後沒看到重開（第 {k + 1} 次），再送一次")
+                if not restarted:
+                    say(f"第 {i} 輪：adb reboot 送了 3 次都沒重開，停止")
                     break
             t = wait_boot(a.boot_timeout)
             text = hub_since(off)
@@ -202,10 +208,17 @@ def main() -> int:
                 chk = ""
             else:
                 chk = adb("shell", CHECK)
+                for _ in range(3):  # 12-18 第 2 輪：boot_completed 剛成立時 adb shell 回空白，被誤判成 M
+                    if "CMD=" in chk:
+                        break
+                    time.sleep(5)
+                    chk = adb("shell", CHECK)
                 emmc = re.search(r"EMMC_CARDS=(\d+)", chk)
                 errn = re.search(r"ERRN=(\d+)", chk)
                 on_sd = "boot_devices=ff880000.mmc" in chk and c["spl"] == "card"
-                if emmc and emmc.group(1) != "0":
+                if "CMD=" not in chk:
+                    cls, note = "CHK?", "adb 檢查重試 3 次都沒有回應（開機鏈見後面）"
+                elif emmc and emmc.group(1) != "0":
                     cls, note = "EMMC!", "卡上 Android 看得到 eMMC"
                     adb("shell", "reboot -p", timeout=20)
                 elif not on_sd:

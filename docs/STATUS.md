@@ -1,9 +1,9 @@
-# 目前進度總整理（2026-12-17 22:30 更新）
+# 目前進度總整理（2026-12-18 15:50 更新）
 
 細節與原始數字在 [reports/024](reports/024_claude_to_andrew_mytek_sample_phase.md)（第 1～23 節）與 [shared/PLAN1_SD_BOOT.md](shared/PLAN1_SD_BOOT.md)。
 卡的量測討論在 GitLab `rk_dbg_ai_handshake_messages` issue #1（與 cosim：卡控制器韌體；dr：專案管理）。
 
-## 0. 12-17 新進度（細節在 [reports/028](reports/028_claude_to_andrew_android_sd_boot_analysis.md)）
+## 0. 12-17／12-18 新進度（細節在 [reports/028](reports/028_claude_to_andrew_android_sd_boot_analysis.md)）
 
 - **TF 卡也能開原廠 Android 13**（Config8）：boot／recovery 的 `boot_devices` 改成 SD、misc 寫 0；eMMC 在 Android 下也看不到。
   SanDisk：熱重開 15＋100 輪、冷開機 5 次，全部成功。
@@ -12,7 +12,12 @@
   做卡時 userdata 先用 `make_f2fs -t 0` 格式化（擋第一次開機的整區 trim）。co-sim 在改 FW 的 CMD38（81 #1 3927）。
 - **卡 1（fx7）第一次從 TF 卡開 Android**（rkb2）：熱重開 100/100、mmc 錯誤 0、CMD38 0；
   60 分鐘 4 KiB 隨機寫＋fsync 148,839 筆，最大 60 ms（SanDisk 同條件最大 960 ms）。
-- 卡座：換新後（兩塊）熱重開 Debian 58/58；rkb1 卡槽和 MYTEK 卡接觸不穩（卡 1 掉出來一次、冷開機兩次 BootROM 讀不到），換到 rkb2 正常。
+- 卡座：12-17 換新後（兩塊）熱重開 Debian 58/58；12-17 rkb1 卡槽和 MYTEK 卡接觸不穩（卡 1 掉出來一次、冷開機兩次 BootROM 讀不到）。
+  **12-18 早上 rkb1 卡槽再換新**：卡 3（fx9）在 rkb1 Android 熱重開 15/15。
+- **12-18**：卡 1（fx7）Android 冷開機 10/10、閒置一整夜沒事；卡 3 開成 fx9、做成 Android 卡，rkb1 熱重開 15/15；客戶看過 SD 開 Android 的展示。
+- **12-18 下午 MYTEK 實卡 CMD38 實測**（Andrew 批准；report 028 §12）：卡 3 fx9（含 co-sim 的 CMD38 改法）vs 卡 1 fx7。
+  256 MiB 刪檔的小筆抹除中位 6.6 ms vs 153 ms（快 20 倍以上），最慢一筆 395 ms vs 817 ms；兩張都沒有逾時、mmc 錯誤 0，
+  保留檔 md5 OK，測完熱重開各 3/3。`/data` 在 nodiscard 下 fstrim 是 0 B：nodiscard＋notrim 版平常幾乎不送 CMD38。
 - 冷開機的失敗：卡 3（fx6）rkb1 09:37 開進 Debian 後約 23 s 卡不回（只一次，沒有 mmc 錯誤行）；之後迴圈已改成掉卡時用 bash 內建讀 /dev/kmsg。
 
 ## 1. 一句話

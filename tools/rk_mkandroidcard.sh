@@ -16,6 +16,28 @@ set -o pipefail
 say() { echo "[$(date +%H:%M:%S)] $*"; }
 die() { echo "[$(date +%H:%M:%S)] ERR: $*"; exit 1; }
 
+reset_reader() {
+    # rkb1 的 Transcend 讀卡機常卡在「沒有媒體」（size 0、插卡沒有事件），重新授權 USB 裝置就好（12-15、12-17、12-18 都遇過）。
+    # 只動 mass storage（interface class 08）的 USB 裝置，開機用的 SD 卡不在 USB 上，不受影響。
+    for d in /sys/bus/usb/devices/*; do
+        [ -f "$d/authorized" ] && [ -f "$d/idVendor" ] || continue
+        case "$(cat "$d"/*:1.0/bInterfaceClass 2>/dev/null)" in 08) ;; *) continue ;; esac
+        say "讀卡機 ${d##*/}（$(cat "$d/idVendor"):$(cat "$d/idProduct")）重新連線"
+        echo 0 > "$d/authorized"; sleep 2; echo 1 > "$d/authorized"
+    done
+    sleep 6
+}
+
+unmount_vold_on() {
+    # vold 會把剛開好 FW 的卡（整張 exFAT）自動掛成外部儲存；只卸載落在 $1（sdX）上的 public volume
+    for vol in $(sm list-volumes public 2>/dev/null | cut -d' ' -f1); do
+        mm=${vol#public:}
+        blk=$(readlink -f "/sys/dev/block/${mm%,*}:${mm#*,}" 2>/dev/null)
+        case "${blk##*/}" in "$1" | "$1"[0-9]*) say "卸載 vold 外部儲存 $vol（${blk##*/}）"; sm unmount "$vol" ;; esac
+    done
+    sleep 2
+}
+
 check_target() {
     dev=$1 tok=$2
     case "$dev" in sd[a-z]) ;; *) die "目標只能是 sdX（USB 讀卡機），收到 $dev" ;; esac
@@ -23,14 +45,23 @@ check_target() {
     real=$(readlink -f "/sys/block/$dev")
     case "$real" in */usb*) ;; *) die "/dev/block/$dev 不在 USB 上（$real）" ;; esac
     size=$(cat "/sys/block/$dev/size")
-    [ "$size" -gt 0 ] || die "/dev/block/$dev 沒有媒體"
+    [ "$size" -gt 0 ] || { reset_reader; size=$(cat "/sys/block/$dev/size" 2>/dev/null || echo 0); }
+    [ "$size" -gt 0 ] || die "/dev/block/$dev 沒有媒體（讀卡機重新連線後還是沒有）"
     [ "$dev-$size" = "$tok" ] || die "確認碼不符：目前這張是 $dev-$size"
+    unmount_vold_on "$dev"
     if grep -q "^/dev/block/$dev" /proc/mounts; then die "$dev 有分區正在掛載"; fi
-    if grep -q "^/dev/block/vold/public" /proc/mounts; then die "vold 掛了外部儲存，先確認不是這張卡"; fi
+    for mm in $(grep "^/dev/block/vold/public:" /proc/mounts | cut -d' ' -f1 | sed 's/.*public://' | sort -u); do
+        blk=$(readlink -f "/sys/dev/block/${mm%,*}:${mm#*,}")
+        case "${blk##*/}" in "$dev" | "$dev"[0-9]*) die "vold 還掛著 $dev 上的外部儲存（public:$mm）" ;; esac
+    done
 }
 
 cmd_list() {
     found=0
+    reset_reader
+    for s in /sys/block/sd*; do
+        [ -e "$s" ] && unmount_vold_on "${s##*/}"
+    done
     for s in /sys/block/sd*; do
         [ -e "$s" ] || continue
         dev=${s##*/}

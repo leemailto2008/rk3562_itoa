@@ -209,3 +209,54 @@ Andrew 12-17 同意先做分析，卡用 SanDisk 32 GB。
 - 判讀：關掉 discard／trim 之後，MYTEK fx7 卡在 Android 的開機、重開和小筆 fsync 寫入都和 SanDisk 一樣穩，延遲的尾巴還更短。
   還沒測：冷開機（要人拔插 12V）、discard 開著的情況（等 co-sim 的 CMD38 改法燒進卡，81 #1 3927）、更長時間的使用。
 - 22:25 起兩塊閒置，每 30 分鐘用 adb 查一次（`logs/20261217_android_sd_idle_watch.txt`）。
+
+## 11. 12-18 白天
+
+- **卡 1 fx7（rkb2）Android 冷開機 10 輪**（Andrew 每輪拔插 12V）：**DA 10/10**，開機 59–64 s（中位 61），每輪 eMMC 不可見、
+  dmesg mmc 錯誤 0；第 1／5／10 輪 60 s trace：CMD38 0、錯誤 0（第 1 輪讀取 1,390 筆，冷開機快取空）。
+  `logs/20261218_083121_android_sd_loop_rkb2_卡1fx7_android13_nodiscard_notrim_cold.txt`。
+- 閒置 22:30–08:00（每 30 分鐘 adb 查）：卡 1、SanDisk 各 20 次都正常，連續開機 10 小時 43／51 分，沒有意外重開。
+- **卡 3 改開 fx9 FW**（Andrew），在 rkb1 上以 SanDisk 開的 Android 當製卡機寫入 nodiscard＋notrim 版：寫入 278 s、VERIFY_OK 198 s、
+  userdata 56638 MiB、`make_f2fs -t 0`。第一次寫入前被 vold 自動掛載剛開好的整張 exFAT 擋下（腳本安全檢查），`sm unmount` 後重寫。
+  `rk_mkandroidcard.sh` 之後在 list／write 自動讓讀卡機重新授權、只卸載目標卡上的 vold volume（Andrew：「你又忘了 reset/remount 一下 reader」）。
+- **rkb1 卡槽 12-18 早上又換新**（Andrew）。卡 3 fx9 在 rkb1 新卡槽：第一次開機 83 s（`make_f2fs` 0 次，沒有重新格式化）；
+  熱重開 **DA 15/15**，開機 58–61 s，mmc 錯誤 0，60 s trace CMD38 0、錯誤 0。
+  `logs/20261218_143142_android_sd_loop_rkb1_卡3fx9_rkb1新卡槽_r2.txt`。（第一次跑時第 2 輪 adb 檢查回空白被誤判 M、
+  第 3 輪 adb reboot 沒送到，已加重試，重跑。）
+- U-Boot 的 `mmc_init: -95` 確認是試 eMMC：同一段有 `mmc@ff870000: 0` 和 `** Bad device mmc 0 **`，Config8 下 eMMC 腳位沒切，不影響開機。
+- 10:05 客戶來看展示（Andrew：「有 show 給他看可以 sd boot 到 android」），兩塊板子 USB 一度全部斷線。
+- 還沒做：MYTEK 實卡的 CMD38 實測（目前刻意關掉；等 Andrew 決定、或 co-sim 的 CMD38 修正燒進卡）；客戶面板（下午試 scrcpy 鏡像，
+  `wk_claude/tmp/scrcpy/`，官方 v5.1，SHA-256 已核對）。
+
+## 12. 12-18 下午：MYTEK 實卡 CMD38 實測（卡 3 fx9 vs 卡 1 fx7）
+
+- 批准：Andrew 說「應該就是ｒｋｂ１的卡３　ｆｉｒｍｗａｒｅ　ｆｘ９」（fx9 含 co-sim 的 CMD38 改法：9bdbda2＋F48b，bin md5 `cb783b15…`，co-sim 確認），
+  先做了小測試 (a)；之後 Andrew「１　ａｎｄ　２　同時做」批准 (b)、(c) 和卡 1 對照。
+- 方法：`/data` runtime `mount -o remount,discard`，寫檔、sync、刪除、sync，再改回 nodiscard（重開機也會回到 fstab 的 nodiscard）；
+  fstrim 用 Debian 11 rootfs 的 util-linux 2.36.1 `fstrim` 加它自己的 ld.so（Android toybox 沒有 fstrim）。
+  ftrace 錄 mmc_request_start／done；每筆抹除的忙碌時間取「CMD38 done → 下一筆 CMD32 start」，一批的最後一筆量不到（後面是閒置）。
+  測前寫 128 MiB 保留檔記 md5，測完和重開機後各比對一次。腳本 `scripts/cmd38_suite.py`（之後加了 block_rq_issue／complete，最後一筆也量得到）。
+- 卡收到的是 CMD38 arg 0x0（ERASE，不是 DISCARD）。卡 3 的 SSR：AU 4 MiB，ERASE_SIZE／TIMEOUT／OFFSET 全 0，
+  所以 Linux 的逾時是 250 ms × 跨過的 AU 數、至少 1 s（upstream v5.10 `mmc_sd_erase_timeout()`；RK 版原始碼未複核）。
+
+| | 卡 3 fx9（rkb1，有修正） | 卡 1 fx7（rkb2，沒修正） |
+|---|---|---|
+| (a) 32 MiB 刪檔 | 8 筆：31 MiB 835 ms，其他 2–7 ms | 45 s 內 f2fs 沒送 CMD38 |
+| (b) 256 MiB 刪檔：小筆（<1 MiB）中位 | 6.6 ms | 153 ms |
+| (b) 兩筆約 128 MiB | 395 ms、51 ms | 817 ms、55 ms |
+| (c) `fstrim /data` | 0 B（0 筆 CMD38） | 0 B |
+| vfat `fstrim`：gzpeite 11.8 MiB | 17 ms | 530 ms |
+| vfat `fstrim`：logo 127.7 MiB | ≤ 0.2 s（整個指令時間推上限） | ≤ 0.3 s |
+| mmc request 錯誤／stuck busy／-110 | 0／0／0 | 0／0／0 |
+| 保留檔 md5（測完、熱重開後） | OK／OK | OK／OK |
+| 測完熱重開 3 次 | DA 3/3，58–59 s | DA 3/3，59–61 s |
+
+- 判讀：
+  - fx9 的小筆抹除比 fx7 快 20 倍以上。co-sim：fx7 每筆抹除都會把開著的 block 補滿，fx9 拿掉這一步，這正是 CMD38 改法的目的。
+  - 大筆一快一慢：慢的那筆資料還在開著的 block 裡、要寫 0；快的只清 L2P（co-sim 的說明，和它的 L1 重播一致：L1 350 ms／13 ms）。
+    最壞的一筆（835 ms）只用掉逾時（2 s）的四成二。
+  - `/data` 在 nodiscard 下 fstrim 是 0 B（推測 f2fs 不記錄可 trim 的範圍，未查原始碼證實）：nodiscard＋notrim 版平常幾乎不送 CMD38，
+    只有 vfat 分區被 trim、或刻意開 discard 時才會。
+- trace：`logs/20261218_151321_cmd38_test_rkb1_card3_fx9.txt`、`logs/20261218_15{3231,3300,3322,3352,3414,3543,3545}_cmd38_*.txt`；
+  熱重開：`logs/20261218_15380{7,8}_android_sd_loop_rkb{1,2}_*_after_cmd38_test.txt`。
+- 還沒做：冷開機 3 次（要 Andrew 拔插 12V）。
