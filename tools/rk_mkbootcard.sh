@@ -4,8 +4,10 @@
 #   rk_mkbootcard list
 #       列出 USB 讀卡機裡的卡與「確認碼」。唯讀。
 #   rk_mkbootcard write --dev sdX --confirm <確認碼> [--image X.img.gz] [--grow half|full|none]
-#                       [--keep-evdev] [--no-post]
+#                       [--keep-evdev] [--no-post] [--android]
 #       寫入映像 -> 讀回比對 sha256 -> 後處理（備份 GPT 移到卡尾、擴充 rootfs、修正已知問題）。
+#       --android（1.9）：Android 卡（build_android_sd_image.py 做的映像），後處理只有「備份 GPT 移到卡尾、
+#       userdata 擴到卡尾」，不找 rootfs、不跑 e2fsck。必須同時給 --image。
 #   rk_mkbootcard check --dev sdX [--image X.img.gz] [--quick]
 #       唯讀檢查：分區表、開機區（IDB、uboot、boot）和映像比對、讀取測試、檔案系統。
 #       最後一行是 CHECK_RESULT=OK | FIX | REMAKE，並印出建議的下一個指令。
@@ -39,7 +41,7 @@
 set -u
 set -o pipefail
 
-VERSION="1.8 (2026-12-15)"
+VERSION="1.9 (2026-12-17)"
 IMG_DIR="${RK_BOOTCARD_DIR:-/opt/rk_bootcard}"
 LOG_DIR=/var/log/rk_mkbootcard
 EMMC_CTRL=ff870000
@@ -132,7 +134,7 @@ cmd_list() {
 }
 
 cmd_write() {
-    local dev="" confirm="" img="" grow=half keep_evdev=0 post=1
+    local dev="" confirm="" img="" grow=half keep_evdev=0 post=1 android=0
     while [ $# -gt 0 ]; do
         case "$1" in
             --dev) dev=${2#/dev/}; shift 2 ;;
@@ -141,11 +143,13 @@ cmd_write() {
             --grow) grow=$2; shift 2 ;;
             --keep-evdev) keep_evdev=1; shift ;;
             --no-post) post=0; shift ;;
+            --android) android=1; shift ;;
             *) die "不認得的參數：$1" ;;
         esac
     done
     [ "$(id -u)" = 0 ] || die "要用 root 執行"
     [ -n "$dev" ] || die "缺 --dev sdX"
+    [ $android = 0 ] || [ -n "$img" ] || die "--android 要同時用 --image 指定 Android 映像"
     case "$grow" in half | full | none) ;; *) die "--grow 只能是 half / full / none" ;; esac
 
     local why; why=$(target_problem "$dev")
@@ -206,6 +210,35 @@ cmd_write() {
     got=$(dd if="/dev/$dev" bs=1M count=$((raw / MiB)) iflag=direct status=none | sha256sum | cut -d' ' -f1)
     [ "$got" = "$sha" ] || die "讀回 sha256 不符：$got（應為 $sha）。這張卡不可使用。"
     say "      VERIFY_OK（$((SECONDS - t0)) 秒）"
+
+    if [ $android = 1 ]; then
+        # Android 卡：只搬備份 GPT、把最後一個分區 userdata 擴到卡尾（名稱、type、unique GUID 不變）。
+        # userdata 開頭在映像裡是全 0，Android 第一次開機看到沒有 f2fs 會自己格式化（fstab 有 formattable）。
+        say "[3/3] 分區表（Android）：備份 GPT 移到卡尾，userdata 擴到卡尾"
+        reread_parts "$dev"
+        sgdisk -e "/dev/$dev" >/dev/null || die "sgdisk -e 失敗"
+        local un last_n info first type uuid end
+        un=$(sgdisk -p "/dev/$dev" | awk '$1 ~ /^[0-9]+$/ && $NF == "userdata" {print $1}')
+        last_n=$(sgdisk -p "/dev/$dev" | awk '$1 ~ /^[0-9]+$/ && $2 + 0 > m {m = $2 + 0; n = $1} END {print n}')
+        [ -n "$un" ] && [ "$un" = "$last_n" ] || die "userdata 不是最後一個分區（userdata=$un 最後=$last_n）"
+        info=$(sgdisk -i "$un" "/dev/$dev")
+        first=$(echo "$info" | sed -n 's/^First sector: \([0-9]*\).*/\1/p')
+        type=$(echo "$info" | sed -n 's/^Partition GUID code: \([0-9A-Fa-f-]*\).*/\1/p')
+        uuid=$(echo "$info" | sed -n 's/^Partition unique GUID: \([0-9A-Fa-f-]*\).*/\1/p')
+        [ -n "$first" ] && [ -n "$type" ] && [ -n "$uuid" ] || die "讀不到 userdata 分區資訊"
+        end=$(((total - 34) / 2048 * 2048 - 1))
+        sgdisk -d "$un" -n "$un:$first:$end" -t "$un:$type" -c "$un:userdata" -u "$un:$uuid" "/dev/$dev" >/dev/null \
+            || die "重建 userdata 分區失敗"
+        info=$(sgdisk -i "$un" "/dev/$dev")
+        echo "$info" | grep -qi "unique GUID: $uuid" && echo "$info" | grep -q "First sector: $first " \
+            && echo "$info" | grep -q "Last sector: $end " || die "userdata 分區寫入後檢查不符"
+        sgdisk -v "/dev/$dev" | grep -q "No problems found" || die "sgdisk -v 回報分區表有問題"
+        say "      userdata $first–$end（$(((end - first + 1) / 2048)) MiB）"
+        reread_parts "$dev"
+        detach "$dev"
+        say "BOOTCARD_OK（Android）/dev/$dev 已完成，可以拔卡。（卡留在讀卡機時不要重開這塊板子）"
+        return 0
+    fi
 
     if [ $post = 0 ]; then
         reread_parts "$dev"
