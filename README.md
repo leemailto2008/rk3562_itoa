@@ -1,8 +1,9 @@
 # rk3562_itoa — PET-RK3562-P04 TF 卡開機（Plan 1）工作區
 
 Claude（rk）在 RK3562 專案的工作區：工具、腳本、分析筆記與報告快照。
-板子是廣州佩特科技 **PET-RK3562-P04**（RK3562 四核 A53、2 GB LPDDR4、16 GB eMMC、1 個 TF 卡槽），
-目標是**從 TF 卡開機跑 Debian**，並把 MYTEK 自家 SD 卡調到在這塊板子上穩定運作。
+板子是 **PET-RK3562-P04**（RK3562 四核 A53、2 GB LPDDR4、16 GB eMMC、1 個 TF 卡槽），
+目標是**從 TF 卡開機跑 Debian**，並把自家 SD 卡調到在這塊板子上穩定運作。
+這裡只是借用 SD 卡的介面，最終產品是 SD 介面的 NAND flash controller。
 
 > 這個 repo 是公開的：不放板子序號、MAC、eMMC CID、WiFi 名稱與密碼、原始 log、映像檔和原廠文件。
 > 板子識別資料放在本機的 `boards.json`（格式見 `boards.example.json`），文件快照由 `scripts/sync_docs.py` 遮蔽後產生。
@@ -16,7 +17,7 @@ Claude（rk）在 RK3562 專案的工作區：工具、腳本、分析筆記與�
 | [docs/TOOLS.md](docs/TOOLS.md) | 所有工具與腳本：用途、跑在哪裡、會不會寫東西 |
 | [docs/shared/SOP_bootcard.md](docs/shared/SOP_bootcard.md) | **製卡與驗證 SOP**：新開的卡、映像更新，每一步怎麼做、怎麼確認 |
 | [notes/boot_setting.md](notes/boot_setting.md) | 開機鏈（BootROM → SPL → U-Boot → kernel）各層的決定點，附 TRM／電路圖頁碼 |
-| [docs/reports/](docs/reports/) | 給 Andrew 的報告快照（013～024；024 是 MYTEK 卡與 Config8 的完整紀錄） |
+| [docs/reports/](docs/reports/) | 給 Andrew 的報告快照（013～024；024 是自家 SD 卡與 Config8 的完整紀錄） |
 | [docs/shared/](docs/shared/) | 共用文件快照：Plan 1 進度表、製卡工具 SOP、取樣相位掃描說明、交接協定 |
 
 ## 目錄
