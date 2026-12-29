@@ -1,0 +1,9 @@
+# SD 控制器 (dw_mmc @0xFF880000) 在 U-Boot 階段的實際設定（唯讀）
+# CTRL 0x00, CLKDIV 0x08, CLKSRC 0x0C, CLKENA 0x10, CTYPE 0x18 (bit0=4bit), UHS_REG 0x74
+md.l 0xff880000 8
+md.l 0xff880074 1
+# CRU PERICLKSEL_CON16 (TRM Part1 p.129): sdmmc0 clock source/div
+md.l 0xff130140 1
+mmc dev 1
+mmc info
+boot  ##timeout=5

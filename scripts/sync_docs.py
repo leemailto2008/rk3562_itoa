@@ -29,6 +29,8 @@ SOURCES: list[tuple[str, str]] = [
     ("doc/PLAN1_SD_BOOT.md", "shared/PLAN1_SD_BOOT.md"),
     ("doc/rk_mkbootcard.md", "shared/rk_mkbootcard.md"),
     ("doc/SOP_bootcard.md", "shared/SOP_bootcard.md"),
+    ("doc/SOP_card_verify.md", "shared/SOP_card_verify.md"),
+    ("doc/SOP_android_card.md", "shared/SOP_android_card.md"),
     ("doc/sd_phase_sweep.md", "shared/sd_phase_sweep.md"),
     ("doc/HANDOFF_PROTOCOL.md", "shared/HANDOFF_PROTOCOL.md"),
 ]

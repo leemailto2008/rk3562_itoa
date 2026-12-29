@@ -1,0 +1,10 @@
+# 把 SanDisk 的 SDR104 版 boot 讀進 RAM，cmdline 的 boot_devices 改成 eMMC。只讀卡、只寫 RAM，不 saveenv。
+# bootm 不放在這裡：先看過下面的內容對了再手動送。
+version
+mmc dev 0
+mmc dev 1
+mmc read 0x10000000 0xC800 0x14000  ##timeout=40
+md.b 0x10000000 0x10
+md.b 0x10000100 0x30
+mw.b 0x10000116 0x37 1
+md.b 0x10000100 0x30

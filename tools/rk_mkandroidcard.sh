@@ -10,6 +10,10 @@
 #   rk_mkandroidcard.sh format <sdX> <確認碼>
 #       用 Android 自己的 make_f2fs 格式化 userdata，參數和 fs_mgr 第一次開機用的一樣
 #       （-g android、project_quota、casefold utf8），只多加 -t 0：不 trim，不送 CMD38。
+#   rk_mkandroidcard.sh setboot <sdX> <確認碼> <boot_p7.img> <sha256>
+#       換 boot 分區（例如 SDR104 版），讀回比對。（2026-12-22 加）
+#   rk_mkandroidcard.sh setblk <sdX> <確認碼> <block.bin> <sha256> <4K 編號> <原本前 8 碼,...>
+#       換單一 4 KiB 區塊（例如 vendor 的 init.tune_io.rc），目前內容要是預期的其中之一，讀回比對。
 set -u
 set -o pipefail
 
@@ -143,7 +147,9 @@ cmd_format() {
     make_f2fs -g android -O project_quota,extra_attr -O casefold -C utf8 -t 0 "$part" 2>&1 | tail -n 12 \
         || die "make_f2fs 失敗"
     sync
-    say "FORMAT_OK $part（不 trim）。可以拔卡。"
+    say "FORMAT_OK $part（不 trim）。"
+    say "還差一步，檢查過才算可以用（要換 boot 的話，先檢查再 setboot）。執行下面這行，畫面說拔卡再拔、說插回再插回："
+    echo "    sh /data/local/tmp/rk_card_verify.sh $dev $dev-$size <剛才寫的 .img.gz>"
 }
 
 cmd_finish() {
@@ -168,10 +174,63 @@ cmd_finish() {
     say "FINISH_OK userdata 分區 $un：$first–$end（$(((end - first + 1) / 2048)) MiB）"
 }
 
+file_sha_ok() {
+    # $1 檔案 $2 完整 sha256（64 碼）
+    [ -f "$1" ] || die "找不到 $1"
+    [ ${#2} = 64 ] || die "sha256 要給完整 64 碼"
+    got=$(sha256sum "$1" | cut -d' ' -f1)
+    [ "$got" = "$2" ] || die "$1 的 sha256 是 $got，不是 $2"
+}
+
+cmd_setboot() {
+    # 換 boot 分區（例如 SDR104 版 p7）。檔案大小必須等於分區大小（整個分區照寫）。
+    [ $# = 4 ] || die "用法：setboot <sdX> <確認碼> <boot_p7.img> <sha256>"
+    check_target "$1" "$2"
+    img=$3 want=$4
+    file_sha_ok "$img" "$want"
+    bn=$(sgdisk --print "/dev/block/$dev" | awk '$1 ~ /^[0-9]+$/ && $NF == "boot" {print $1}')
+    [ -n "$bn" ] || die "找不到 boot 分區"
+    part="/dev/block/$dev$bn"
+    [ -b "$part" ] || { blockdev --rereadpt "/dev/block/$dev"; sleep 2; }
+    [ -b "$part" ] || die "$part 沒出現"
+    psize=$(($(cat "/sys/block/$dev/$dev$bn/size") / 2))   # KiB，32 位元算術夠用
+    fsize=$(($(wc -c < "$img") / 1024))
+    [ "$psize" = "$fsize" ] || die "boot 分區 $psize KiB，檔案 $fsize KiB，大小不同"
+    old=$(sha256sum "$part" | cut -d' ' -f1)
+    say "boot = $part（$psize KiB），目前 sha256 ${old%${old#????????????????}}…，寫入 ${want%${want#????????????????}}…"
+    dd if="$img" of="$part" bs=1m conv=fsync 2>&1 | tail -n 1 || die "寫入失敗"
+    sync; blockdev --flushbufs "$part"; echo 3 > /proc/sys/vm/drop_caches
+    got=$(sha256sum "$part" | cut -d' ' -f1)
+    [ "$got" = "$want" ] || die "讀回 sha256 不符：$got"
+    say "SETBOOT_OK $part 讀回相符（原本 ${old%${old#????????????????}}…）"
+}
+
+cmd_setblk() {
+    # 換卡上第 <4K 編號> 個 4 KiB 區塊（例如 vendor 的 init.tune_io.rc 那塊）。
+    # <原本 sha256 前 8 碼> 可給多個（逗號分隔），目前內容不在其中就停；已經是新內容也直接回報。
+    [ $# = 6 ] || die "用法：setblk <sdX> <確認碼> <block.bin> <sha256> <4K 編號> <原本 sha256 前 8 碼,...>"
+    check_target "$1" "$2"
+    blk=$3 want=$4 idx=$5 olds=$6
+    file_sha_ok "$blk" "$want"
+    [ "$(wc -c < "$blk")" = 4096 ] || die "$blk 不是 4096 bytes"
+    case "$idx" in '' | *[!0-9]*) die "4K 編號要是數字" ;; esac
+    cur=$(dd if="/dev/block/$dev" bs=4096 skip="$idx" count=1 2>/dev/null | sha256sum | cut -d' ' -f1)
+    if [ "$cur" = "$want" ]; then say "SETBLK_OK 第 $idx 塊已經是 ${want%${want#????????}}，沒有寫"; return 0; fi
+    case ",$olds," in *",${cur%${cur#????????}},"*) ;; *) die "第 $idx 塊目前是 ${cur%${cur#????????}}，不在預期的 $olds 裡" ;; esac
+    say "第 $idx 塊：${cur%${cur#????????}} → ${want%${want#????????}}"
+    dd if="$blk" of="/dev/block/$dev" bs=4096 seek="$idx" count=1 conv=notrunc,fsync 2>&1 | tail -n 1 || die "寫入失敗"
+    sync; blockdev --flushbufs "/dev/block/$dev"; echo 3 > /proc/sys/vm/drop_caches
+    got=$(dd if="/dev/block/$dev" bs=4096 skip="$idx" count=1 2>/dev/null | sha256sum | cut -d' ' -f1)
+    [ "$got" = "$want" ] || die "讀回 sha256 不符：$got"
+    say "SETBLK_OK 第 $idx 塊讀回相符"
+}
+
 case "${1:-}" in
     list) cmd_list ;;
     finish) shift; cmd_finish "$@" ;;
     write) shift; cmd_write "$@" ;;
     format) shift; cmd_format "$@" ;;
-    *) die "用法：list | write <sdX> <確認碼> <img.gz> <manifest> | format <sdX> <確認碼>" ;;
+    setboot) shift; cmd_setboot "$@" ;;
+    setblk) shift; cmd_setblk "$@" ;;
+    *) die "用法：list | write <sdX> <確認碼> <img.gz> <manifest> | format <sdX> <確認碼> | setboot <sdX> <確認碼> <p7.img> <sha256> | setblk <sdX> <確認碼> <blk.bin> <sha256> <4K 編號> <原本前 8 碼,...>" ;;
 esac

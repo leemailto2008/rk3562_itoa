@@ -155,6 +155,8 @@ def main() -> int:
     ap.add_argument("--trace-every", type=int, default=5, help="每幾輪錄一次（第 1 輪一定錄）")
     ap.add_argument("--boot-timeout", type=float, default=240)
     ap.add_argument("--power-wait", type=float, default=1800)
+    ap.add_argument("--start-off", action="store_true",
+                    help="板子已經是 reboot -p 之後的關機狀態（上一次迴圈等不到上電而停）：第 1 輪不送 reboot -p，直接等插電")
     ap.add_argument("--card", default="SanDisk_android13")
     ap.add_argument("--board", default="rkb1", choices=["rkb1", "rkb2"],
                     help="rkb1＝COM4、rkb2＝COM99；adb 序號從 boards.json 讀（12-17 起 rkb2 的 Type-C 也接 PC）")
@@ -174,17 +176,20 @@ def main() -> int:
             log.flush()
 
         say(f"Android-from-SD 測試：{a.card}，{a.rounds} 輪，{'冷開機' if a.cold else '熱重開'}，trace={a.trace}s")
-        if not adb_online():
+        if not a.start_off and not adb_online():
             say("adb 沒有連上（要先開在卡上的 Android），停止")
             return 1
         for i in range(1, a.rounds + 1):
             off = hub_size()
             if a.cold:
-                adb("shell", "reboot -p", timeout=20)
-                if not wait_hub(off, r"reboot: Power down", 60):
-                    say("60 秒內沒看到 reboot: Power down，停止（先不要拔電）")
-                    break
-                say(f"第 {i} 輪：看到 reboot: Power down，請 Andrew 拔 {a.board} 的 12V、等 5 秒、插回（卡不要動）")
+                if a.start_off and i == 1:
+                    say(f"第 {i} 輪：板子已經關機（--start-off），請 Andrew 拔 {a.board} 的 12V、等 5 秒、插回（卡不要動）")
+                else:
+                    adb("shell", "reboot -p", timeout=20)
+                    if not wait_hub(off, r"reboot: Power down", 60):
+                        say("60 秒內沒看到 reboot: Power down，停止（先不要拔電）")
+                        break
+                    say(f"第 {i} 輪：看到 reboot: Power down，請 Andrew 拔 {a.board} 的 12V、等 5 秒、插回（卡不要動）")
                 off = hub_size()
                 if not wait_hub(off, r"DDR [0-9a-f]+ typ", a.power_wait):
                     say("等不到上電，停止")
