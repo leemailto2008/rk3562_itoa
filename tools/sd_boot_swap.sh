@@ -5,16 +5,16 @@
 #       → 寫入新的 boot → 讀回比對。任何一步不對就停，不會往下寫。
 # 只寫 TF 卡槽（ff880000）上的卡；不碰 eMMC。這一步會寫卡，動手前要先給 Andrew 確認。
 #
-# 用法：bash sd_boot_swap.sh <新的 boot 分區檔（64 MiB）> <它的 sha256>
+# 用法：bash sd_boot_swap.sh <新的 boot 分區檔（64 MiB）> <它的 sha256> <卡回報的名稱>
 # 還原：U-Boot 下 mmc dev 1; mmc read 0x60000000 0x5A00000 0x20000; mmc write 0x60000000 0x8000 0x20000; reset
 #       （0x5A00000 = 備份位置 94371840 sectors；0x8000 = boot 分區起點；0x20000 = 64 MiB）
 set -u
-F=${1:?新的 boot 分區檔}; NEW=${2:?sha256}
+F=${1:?新的 boot 分區檔}; NEW=${2:?sha256}; NAME=${3:?卡回報的名稱（cat /sys/block/mmcblk1/device/name）}
 BK=94371840
 D=/dev/mmcblk1
 S=/sys/block/mmcblk1
 readlink -f $S/device | grep -q 'ff880000' || { echo BOOTSWAP_NOT_TF_SLOT; exit 1; }
-[ "$(cat $S/device/name)" = MYTEK ] && [ "$(cat $S/size)" = 124824576 ] \
+[ "$(cat $S/device/name)" = "$NAME" ] && [ "$(cat $S/size)" = 124824576 ] \
     && [ "$(cat $S/mmcblk1p3/start)" = 32768 ] && [ "$(cat $S/mmcblk1p3/size)" = 131072 ] \
     && [ "$(cat $S/mmcblk1p1/start)" = 16384 ] && [ "$(cat $S/mmcblk1p1/size)" = 8192 ] || { echo BOOTSWAP_TARGET_CHECK_FAILED; exit 1; }
 LAST=0; for p in $S/mmcblk1p*; do e=$(( $(cat $p/start) + $(cat $p/size) )); [ $e -gt $LAST ] && LAST=$e; done

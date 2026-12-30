@@ -1,7 +1,7 @@
 #!/bin/bash
 # sd_phase_sweep.sh — 在 RK3562（Debian，從 TF 卡開機）上掃描 TF 卡槽 (SDMMC0) 的取樣相位，唯讀測試。
 #
-# 用途：GitLab rk_dbg_ai_handshake_messages issue #1。確認 MYTEK 卡在 SD High-Speed 50 MHz 失敗
+# 用途：GitLab rk_dbg_ai_handshake_messages issue #1。確認自製卡在 SD High-Speed 50 MHz 失敗
 #       是不是取樣時序問題，以及 host 端調相位能不能解。
 #
 # 做法（每一格）：

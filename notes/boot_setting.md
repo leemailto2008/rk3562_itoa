@@ -201,7 +201,7 @@ FSPI 控制器本身支援 Serial NOR / Serial NAND、Single/Dual/Quad IO、2 �
 /aliases { mmc0 = "/mmc@ff870000"; mmc1 = "/mmc@ff880000"; };
 ```
 
-- 【IMG】Android `FlashBoot` 解密後偏移 `0x3e7c0`（model `Rockchip RK3562 Evaluation Board`）；Debian `FlashBoot` 偏移 `0x3bfd0`（model `GZPEITE RK3562 Board`）。
+- 【IMG】Android `FlashBoot` 解密後偏移 `0x3e7c0`（model `Rockchip RK3562 Evaluation Board`）；Debian `FlashBoot` 偏移 `0x3bfd0`（model 是開發板廠商自己的名字）。
 - 【SRC】`arch/arm/dts/rk3562-u-boot.dtsi` L9–10（aliases）、L15（`u-boot,spl-boot-order = &sdmmc0, &sdhci, &spi_nand, &spi_nor;`）、L134–158（`&sfc` 下的 `spi_nand: flash@0` / `spi_nor: flash@1`）。
 - 【SRC】解析這個屬性的程式：`arch/arm/mach-rockchip/spl-boot-order.c` L162 `board_boot_order()`，L39 `spl_node_to_boot_device()`。
 
@@ -359,7 +359,7 @@ Kernel 的 ADC 按鍵用 `saradc0`（`/saradc@ff730000`）通道 1：`volume up`
 4. **`SW1`（maskrom）接到哪一個網**：依絲印與手冊描述推定是把 `SARADC0_BOOT` 拉到地，未量測。
 5. **SPI NOR / SPI NAND 上 IDB 的存放位置**：未查到文件。
 6. **SPL `Ctrl+B` 進 BootROM 下載**：SPL 內有字串，未實測。
-7. **板廠 U-Boot / Kernel 原始碼**：`doc_msic` 內沒有（`GZPEITE_ToolChain.tar.xz` 只有 Qt、gcc-linaro、sysroot）。本文的 【SRC】 行號取自上游 2026-07-28 的 `next-dev`；板上 SPL 的版本標記是 `g3aa32998d6d`（2025-01），行號可能有差。
+7. **板廠 U-Boot / Kernel 原始碼**：`doc_msic` 內沒有（`原廠 ToolChain.tar.xz` 只有 Qt、gcc-linaro、sysroot）。本文的 【SRC】 行號取自上游 2026-07-28 的 `next-dev`；板上 SPL 的版本標記是 `g3aa32998d6d`（2025-01），行號可能有差。
 8. `doc_msic` 內的 `9T24_SanDisk_3Dnm-96L_TLC_BiCS4_512Gb_…pdf` 是裸 NAND 顆粒的規格書，與本板開機裝置的關係不明。
 
 ---

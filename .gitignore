@@ -9,6 +9,7 @@ tmp/
 # 板子識別資料與遮蔽清單（公開 repo，不放序號、MAC、CID、WiFi 名稱）
 boards.json
 private_terms.txt
+private_words.txt
 scripts/cmds/rkb2_wifi_connect_log.txt
 
 # 本機設定

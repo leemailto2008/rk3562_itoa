@@ -16,9 +16,9 @@
   - `M1003-MAIN-VER1.2-20260604.pdf`
   - `m1003_main_v1.3_20260831_ok.pdf`（33 頁，關鍵頁碼索引已初掃：eMMC/SDMMC/TF/BOOT/MASKROM/DEBUG 分布於 P5, P8, P9, P14, P15, P20, P23, P24, P27, P28, P29, P30, P31）
 - **晶片技術手冊**：`Rockchip RK3562 TRM V1.0 Part1.pdf` / `Part2.pdf`
-- **原廠映像與工具**（位於 `RK3562_P04_安卓一体屏_广州佩特科技/`）：
+- **原廠映像與工具**（位於 `RK3562_P04_安卓一体屏/`）：
   - 映像：`PET_RK3562_P04_Debian.7z`、`PET_RK3562_P04_Ubuntu.7z`、`PET_RK3562_P04_Ubuntu_RT.7z`、`PET_RK3562_P04_Android.7z`
-  - 工具：`RKDevTool.7z`、`GZPEITE_ToolChain.tar.xz`、`adb_工具.7z`、`SecureCRT_串口工具.7z`、`电脑端驱动程序_广州佩特.7z`
+  - 工具：`RKDevTool.7z`、`原廠 ToolChain.tar.xz`、`adb_工具.7z`、`SecureCRT_串口工具.7z`、`电脑端驱动程序.7z`
 
 ---
 
@@ -55,12 +55,12 @@
   - rootfs 容量 15G，可用 10G（27%）；後半張卡約 14.9 GiB 未分配。reboot 驗證開機正常（`to_andrew/021`）。
 - [x] (2026-12-07) 製卡工具 `rk_mkbootcard`（rkb1 上，USB 讀卡機）：寫入、讀回比對、擴充 rootfs、停用 evdev-rce；第一張 59.5G 卡 `VERIFY_OK`（`to_andrew/022`）。
 - [x] (2026-12-07) rkb2 的 eMMC SPL 與 rkb1 同版，會先試 TF 卡，eMMC 不用改；SanDisk 32G 卡在 rkb2 正常開機。
-- [x] (2026-12-07) MYTEK 59.5G 卡在 50 MHz 高速模式 I/O error：裝置樹 `/mmc@ff880000` `max-frequency` 改 40 MHz，新映像 `stage2_debian11_sd_fixed_sd40m.img`；rkb1 用 MYTEK 卡開機成功（`to_andrew/023`）。
-- [x] (2026-12-07) 兩張 MYTEK 卡用 40 MHz 映像重做；rkb2 用其中一張開機成功。
-- [x] (2026-12-07) MYTEK 卡根因確認：HS 模式仍從下降緣送資料、DAT 輸出慢（cosim 模擬＋相位掃描）。host 端 50 MHz＋取樣 90° 可全速使用（方案 A，rkb2 開機與 29 分鐘壓力測試通過）。細節見 `to_andrew/024`、`doc/sd_phase_sweep.md`、GitLab issue #1。
-- [x] (2026-12-08) 過夜測試通過：rkb2（未修正的 MYTEK 卡，方案 A）8 小時 47 分讀 664 GiB，rkb1（SanDisk，原始設定）讀 668 GiB，資料錯誤、卡重新初始化、I/O error 都是 0；室溫（SoC 41–47 °C）。方案 A、B、C（25／30 MHz）、D 的映像都已備好。細節見 `to_andrew/024` 第 12、13 節、GitLab issue #1 note 3126、3136。
+- [x] (2026-12-07) 自製 59.5G 卡在 50 MHz 高速模式 I/O error：裝置樹 `/mmc@ff880000` `max-frequency` 改 40 MHz，新映像 `stage2_debian11_sd_fixed_sd40m.img`；rkb1 用自製卡開機成功（`to_andrew/023`）。
+- [x] (2026-12-07) 兩張自製卡用 40 MHz 映像重做；rkb2 用其中一張開機成功。
+- [x] (2026-12-07) 自製卡根因確認：HS 模式仍從下降緣送資料、DAT 輸出慢（cosim 模擬＋相位掃描）。host 端 50 MHz＋取樣 90° 可全速使用（方案 A，rkb2 開機與 29 分鐘壓力測試通過）。細節見 `to_andrew/024`、`doc/sd_phase_sweep.md`、GitLab issue #1。
+- [x] (2026-12-08) 過夜測試通過：rkb2（未修正的自製卡，方案 A）8 小時 47 分讀 664 GiB，rkb1（SanDisk，原始設定）讀 668 GiB，資料錯誤、卡重新初始化、I/O error 都是 0；室溫（SoC 41–47 °C）。方案 A、B、C（25／30 MHz）、D 的映像都已備好。細節見 `to_andrew/024` 第 12、13 節、GitLab issue #1 note 3126、3136。
 - [x] (2026-12-08) Andrew 決定：卡端要修，由 cosim 改卡的韌體（進行中）；修好後 host 端目標是 50 MHz＋取樣 0°，也就是原始映像 `stage2_debian11_sd_fixed.img`。方案 A（90°）只適用未修正的卡，修好的卡不能用。
-- [x] (2026-12-08) cosim 改好韌體的新 MYTEK 卡在 rkb2 實測：50 MHz 可取樣範圍約 −7.5 到 ＋10.25 ns（舊卡 1.1 到 10.6 ns），50 MHz＋取樣 0° 的寫入讀回與連續讀 1 GiB 通過；卡上的開機分區已換成原始的 50 MHz＋0° 版並開機驗證（`wk_claude/tools/sd_boot_swap.sh`）。數據見 GitLab issue #1 note 3165、`to_andrew/024` 第 17 節。
+- [x] (2026-12-08) cosim 改好韌體的新自製卡在 rkb2 實測：50 MHz 可取樣範圍約 −7.5 到 ＋10.25 ns（舊卡 1.1 到 10.6 ns），50 MHz＋取樣 0° 的寫入讀回與連續讀 1 GiB 通過；卡上的開機分區已換成原始的 50 MHz＋0° 版並開機驗證（`wk_claude/tools/sd_boot_swap.sh`）。數據見 GitLab issue #1 note 3165、`to_andrew/024` 第 17 節。
 - [x] (2026-12-08) 新卡拉高時脈掃描（執行中強制時脈，50–100 MHz）：8x MHz 可用但取樣要 90° 或 180°，0° 可用到約 74 MHz；59.4、62.5 MHz 與 99 MHz 以上所有取樣點都失敗，SanDisk 對照組在這些頻率正常。原因 cosim 在查。數據見 GitLab issue #1 note 3169、3170，`to_andrew/024` 第 18 節。
 - [x] (2026-12-08) 三張新韌體的卡（卡內輸出延遲第 7 級）量完：50 MHz＋0° 都通過（各讀 4 GiB 零錯誤），但 49.5–66 MHz 之間三張都有所有取樣點都失敗的頻率（1、3 號卡 59.4／62.5 MHz，2 號卡 54.0／55.6 MHz）。cosim 判定第 7 級不當最終版。3 號卡在 66 MHz 當掉一次，斷電後恢復。rkb1 與 rkb2 的差異小於 0.25 ns。數據見 GitLab issue #1 note 3194、3196、3204、3208，`to_andrew/024` 第 19 節。
 - [x] (2026-12-09) 韌體選級第一輪（cosim note 3197）量完，都在 rkb1：3 號卡第 4 級、2 號卡第 5 級、1 號卡第 6 級。50 MHz＋0° 三張都通過（各讀 4 GiB 零錯誤），但沒有一級全部過準則：第 5、6 級在 62.5 MHz 所有取樣點都失敗，第 4 級在 71.4 MHz；每降一級卡內延遲只少約 0.5 ns，固定的部分約 5.9 ns。細節見 `to_andrew/024` 第 21 節。

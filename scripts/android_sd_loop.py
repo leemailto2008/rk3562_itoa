@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # wk_claude/scripts/android_sd_loop.py
-"""rkb1 從 TF 卡開 Android 13（docs/reports/028）的重開測試，全程唯讀、不寫卡。
+"""rkb1 從 TF 卡開 Android 13（內部報告 028）的重開測試，全程唯讀、不寫卡。
 
 每一輪：
   1. 觸發開機：熱重開用 `adb reboot`；--cold 輪先 `reboot -p`，看到 hub log 的 `reboot: Power down`

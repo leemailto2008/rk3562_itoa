@@ -2,7 +2,7 @@
 # wk_claude/scripts/cmd38_suite.py
 """卡上 Android（adb）的 CMD38（SD 抹除）實卡測試。會寫卡、會送抹除：每張卡要 Andrew 本人在我的視窗批准。
 
-2026-12-18 Andrew 批准「1 and 2 同時做」：卡 3 fx9（rkb1）和卡 1 fx7（rkb2）各做一次，見 docs/reports/028 §12。
+2026-12-18 Andrew 批准「1 and 2 同時做」：卡 3 fx9（rkb1）和卡 1 fx7（rkb2）各做一次，見內部報告 028 §12。
 
 步驟（第 3 個參數，照順序做，例如 "bcv"）：
   a  /data runtime remount discard，寫 32 MiB、sync、刪除、sync，等 45 s

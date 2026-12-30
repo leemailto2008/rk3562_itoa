@@ -3,7 +3,9 @@
 
 repo（http://gitlab:8081/<account>/rk3562_itoa）是公開的，所以：
   - 板子的 CPU serial、MAC、eMMC CID 換成 <rkb1-serial> 這類代稱（來源：boards.json，不進 git）；
-  - 其他要遮的字（WiFi 名稱、USB 轉串口序號等）放在 private_terms.txt（不進 git），每行「字串<TAB>代稱」。
+  - 其他要遮的字（WiFi 名稱、USB 轉串口序號等）放在 private_terms.txt（不進 git），每行「字串<TAB>代稱」；
+  - 對外的通稱放在 private_words.txt（不進 git），格式相同，只在複製時換字，不列入 --check；
+  - SKIP_REPORTS 那幾份不公開，不複製。
 
 用法：
   python sync_docs.py          複製並遮蔽（來源清單見 SOURCES）
@@ -34,7 +36,8 @@ SOURCES: list[tuple[str, str]] = [
     ("doc/sd_phase_sweep.md", "shared/sd_phase_sweep.md"),
     ("doc/HANDOFF_PROTOCOL.md", "shared/HANDOFF_PROTOCOL.md"),
 ]
-REPORT_GLOB = "to_andrew/*_claude_to_andrew_*.md"     # 我寫給 Andrew 的報告，全部收進 docs/reports/
+REPORT_GLOB = "to_andrew/*_claude_to_andrew_*.md"     # 我寫給 Andrew 的報告，收進 docs/reports/
+SKIP_REPORTS = ("023_", "024_", "027_", "028_")       # 不公開的報告（Andrew 12-30）
 
 
 def terms() -> list[tuple[str, str]]:
@@ -57,6 +60,15 @@ def terms() -> list[tuple[str, str]]:
     return sorted(out, key=lambda t: -len(t[0]))
 
 
+def words() -> list[tuple[str, str]]:
+    """對外的通稱，長的先換。"""
+    f = WK / "private_words.txt"
+    if not f.exists():
+        return []
+    rows = [ln.split("	", 1) for ln in f.read_text(encoding="utf-8").splitlines() if "	" in ln and not ln.startswith("#")]
+    return sorted(((a, b) for a, b in rows), key=lambda t: -len(t[0]))
+
+
 def sanitize(text: str, tl: list[tuple[str, str]]) -> str:
     for a, b in tl:
         text = text.replace(a, b)
@@ -70,13 +82,15 @@ def do_sync() -> int:
         print("[ERR] 沒有遮蔽清單（boards.json／private_terms.txt），不複製")
         return 2
     pairs = [(PRJ / s, DOCS / d) for s, d in SOURCES]
-    pairs += [(p, DOCS / "reports" / p.name) for p in sorted(PRJ.glob(REPORT_GLOB))]
+    pairs += [(p, DOCS / "reports" / p.name) for p in sorted(PRJ.glob(REPORT_GLOB)) if not p.name.startswith(SKIP_REPORTS)]
     for src, dst in pairs:
         if not src.exists():
             print(f"[WARN] 沒有 {src}")
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)
         text = sanitize(src.read_text(encoding="utf-8"), tl)
+        for a, b in words():
+            text = text.replace(a, b)
         head = f"<!-- 快照：{src.relative_to(PRJ).as_posix()}（原檔在專案根目錄；板子識別資料已遮蔽） -->\n"
         dst.write_text(head + text, encoding="utf-8", newline="\n")
         print(f"  {src.relative_to(PRJ).as_posix()} -> docs/{dst.relative_to(DOCS).as_posix()}")

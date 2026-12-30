@@ -2,7 +2,7 @@
 # SOP：新開的卡／映像更新 → 做開機卡 → 在 rkb2 驗證（2026-12-10 版）
 
 每一步都有「做什麼」和「怎麼確認做對了」。確認不過就停下來，看第 8 節，或告訴 Claude。
-工具細節見 `doc/rk_mkbootcard.md`（12-07 版）。那份第 3 節「MYTEK 卡一定要用 `_sd40m`」**已經過時**，以這份為準。
+工具細節見 `doc/rk_mkbootcard.md`（12-07 版）。那份第 3 節「自製卡一定要用 `_sd40m`」**已經過時**，以這份為準。
 
 ## 0. 先判斷是哪一種情況
 
@@ -16,7 +16,7 @@
 **現在用的映像**：`/opt/rk_bootcard/stage2_debian11_sd_fixed.img.gz`
 - 50 MHz＋0°，原廠時脈設定。
 - 映像 sha256 `ee12296e…`。
-- MYTEK 最終版韌體的卡和 SanDisk 都用這一份。
+- 自製卡最終版韌體的卡和 SanDisk 都用這一份。
 
 ## 1. 角色與下指令的方法
 
@@ -56,7 +56,7 @@ rkb1$ cat /sys/block/sda/size
 rkb1$ rk_mkbootcard list
 ```
 **確認**
-- 看到 `sda  59.5G usb … Transcend 000000000009`，以及 `=> 可用。確認碼： sda-124824576`。MYTEK 64 GB 卡的確認碼是這個；SanDisk 32G 不一樣。
+- 看到 `sda  59.5G usb … Transcend 000000000009`，以及 `=> 可用。確認碼： sda-124824576`。自製 64 GB 卡的確認碼是這個；SanDisk 32G 不一樣。
 - FSTYPE 這一欄：新開的卡是 `exfat`；舊開機卡會列出 `uboot`、`misc`、`boot`…`rootfs` 這些分區。
 - 卡**不會**被自動掛載：rkb1 的 usbmount 已在 12-10 關閉，MOUNTPOINT 那欄應該是空的。
 - 列出的不是讀卡機（例如沒有 `usb` 或 `Transcend`）→ **停**。
@@ -298,7 +298,7 @@ rkb2$ cat /sys/block/sda/size
 rkb2$ findmnt -rn | grep sda
 ```
 確認：
-- size 是 `124824576`（MYTEK 59.5G 卡）。如果是 `0`，表示讀卡機裡沒讀到卡。
+- size 是 `124824576`（自製 59.5G 卡）。如果是 `0`，表示讀卡機裡沒讀到卡。
 - `findmnt` 沒有任何輸出，表示沒有被掛載。有輸出就先停下來，告訴 Claude。
 
 ### 10.4 唯讀檢查（不寫卡）

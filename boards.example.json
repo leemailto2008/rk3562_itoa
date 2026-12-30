@@ -1,5 +1,6 @@
 {
   "_comment": "複製成 boards.json 後填入實際值（boards.json 不進 git）。比對 key 是 cpu_serial（/proc/cpuinfo 的 Serial，也是 adb serial）。用 scripts/board_id.py --register <暱稱> 登記。",
+  "card_name": "<自製卡在 /sys/block/mmcblkN/device/name 回報的名稱>",
   "boards": [
     {
       "nickname": "rkb1",

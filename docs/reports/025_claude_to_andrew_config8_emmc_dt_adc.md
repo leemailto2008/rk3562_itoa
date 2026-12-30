@@ -8,7 +8,7 @@ type: report
 reply_to: null
 created_at: "2026-12-10T13:45:00+08:00"
 artifacts:
-  - "to_andrew/024_claude_to_andrew_mytek_sample_phase.md"
+  - "to_andrew/024"
   - "wk_claude/scripts/fix_stage2_image.py"
   - "wk_claude/tools/rk_bootinfo.sh"
 ---

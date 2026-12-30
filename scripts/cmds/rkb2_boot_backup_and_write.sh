@@ -2,7 +2,7 @@ set -u
 NEW=7fa1c6126ff387dc0b0d840a69622af78854a999fe1406d5f69cf0a7bf503bb6
 BK=94371840
 D=/dev/mmcblk1
-[ "$(cat /sys/block/mmcblk1/device/name)" = MYTEK ] && [ "$(cat /sys/block/mmcblk1/size)" = 124824576 ] && [ "$(cat /sys/block/mmcblk1/mmcblk1p3/start)" = 32768 ] && [ "$(cat /sys/block/mmcblk1/mmcblk1p3/size)" = 131072 ] && [ "$(cat /sys/block/mmcblk1/mmcblk1p1/start)" = 16384 ] && [ "$(cat /sys/block/mmcblk1/mmcblk1p1/size)" = 8192 ] || { echo BOOTSWAP_TARGET_CHECK_FAILED; exit 1; }
+[ "$(cat /sys/block/mmcblk1/device/name)" = "${CARD_NAME:?}" ] && [ "$(cat /sys/block/mmcblk1/size)" = 124824576 ] && [ "$(cat /sys/block/mmcblk1/mmcblk1p3/start)" = 32768 ] && [ "$(cat /sys/block/mmcblk1/mmcblk1p3/size)" = 131072 ] && [ "$(cat /sys/block/mmcblk1/mmcblk1p1/start)" = 16384 ] && [ "$(cat /sys/block/mmcblk1/mmcblk1p1/size)" = 8192 ] || { echo BOOTSWAP_TARGET_CHECK_FAILED; exit 1; }
 LAST=0; for p in /sys/block/mmcblk1/mmcblk1p*; do e=$(( $(cat $p/start) + $(cat $p/size) )); [ $e -gt $LAST ] && LAST=$e; done
 [ $BK -gt $LAST ] && [ $((BK + 131072 + 8192)) -lt $((124824576 - 64)) ] || { echo BOOTSWAP_BACKUP_AREA_BAD; exit 1; }
 wget -q -O /dev/shm/boot_new.bin http://192.168.62.1:8000/boot_sd50m_p90.bin || { echo BOOTSWAP_FETCH_FAILED; exit 1; }

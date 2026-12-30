@@ -28,6 +28,15 @@ def board_serial(nick: str) -> str:
     raise SystemExit(f"[ERR] boards.json 沒有 {nick}")
 
 
+def card_name() -> str:
+    """自製卡在 /sys/block/mmcblkN/device/name 回報的名稱，放在 boards.json 的 card_name（不進 git）。"""
+    load()
+    name = str(json.loads(REGISTRY.read_text(encoding="utf-8")).get("card_name", ""))
+    if not name:
+        raise SystemExit("[ERR] boards.json 沒有 card_name（卡回報的名稱）")
+    return name
+
+
 def board_nick(serial: str) -> str | None:
     """cpu serial -> 暱稱；沒登記回 None。"""
     for b in load():

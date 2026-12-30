@@ -5,7 +5,7 @@
 等到「卡槽的卡名符合、rootfs 在卡槽的卡上、開機超過 25 秒」就結束（exit 0）。只讀，不改板子。
 開起來的不是預期的狀態（例如掉到 eMMC 的 Android、卡名不對）會持續回報，到時限 exit 2。
 
-用法：python wait_rkb1_card.py [--expect MYTEK] [--every 5] [--limit 1800] [--wait-reader]
+用法：python wait_rkb1_card.py [--expect <卡名>] [--every 5] [--limit 1800] [--wait-reader]
 --wait-reader：開好之後再等 USB 讀卡機插進卡才結束（檢查／修復讀卡機裡的卡時用）。
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from boardreg import board_serial  # noqa: E402  (boards.json，不進 git)
+from boardreg import board_serial, card_name  # noqa: E402  (boards.json，不進 git)
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 sys.stderr.reconfigure(encoding="utf-8", errors="replace")
@@ -52,11 +52,12 @@ def adb(cmd: str, timeout: float = 15) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--board", default="rkb1", help="boards.json 的暱稱：rkb1 或 rkb2")
-    ap.add_argument("--expect", default="MYTEK")
+    ap.add_argument("--expect", default="", help="沒給就用 boards.json 的 card_name")
     ap.add_argument("--every", type=int, default=5)
     ap.add_argument("--limit", type=int, default=1800)
     ap.add_argument("--wait-reader", action="store_true", help="開好之後再等 USB 讀卡機插進卡（容量 > 0）才結束")
     args = ap.parse_args()
+    args.expect = args.expect or card_name()
     BOARD.update(name=args.board, serial=board_serial(args.board))
     t0 = time.time()
     last = ""

@@ -1,4 +1,4 @@
-# rkb2（Debian，MYTEK 卡在卡槽）：卡的暫存器與 host 狀態，全部唯讀
+# rkb2（Debian，自製卡在卡槽）：卡的暫存器與 host 狀態，全部唯讀
 cd /sys/block/mmcblk1/device; for f in name manfid oemid date hwrev fwrev serial cid csd scr ssr ocr; do echo "REG $f=$(cat $f)"; done; cd /
 grep -E "clock|timing|voltage|width|driver" /sys/kernel/debug/mmc1/ios | tr -s '\t' ' '
 grep -i -E "sdmmc0" /sys/kernel/debug/clk/clk_summary | cut -c1-110; for c in cclk_sdmmc0 sdmmc0_drv sdmmc0_sample; do echo "CLK $c rate=$(cat /sys/kernel/debug/clk/$c/clk_rate) phase=$(cat /sys/kernel/debug/clk/$c/clk_phase) parent=$(cat /sys/kernel/debug/clk/$c/clk_parent)"; done

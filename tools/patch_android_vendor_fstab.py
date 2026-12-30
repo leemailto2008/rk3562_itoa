@@ -2,7 +2,7 @@
 # wk_claude/tools/patch_android_vendor_fstab.py
 """把 build_android_sd_image.py 做出的 Android SD 映像改成「不 discard」版，只在電腦上做。
 
-為什麼（docs/reports/028 第 9 節）：MYTEK 9T24 FW 處理 CMD38 很慢（co-sim L1：一筆約 3 s），Android 的 f2fs
+為什麼（內部報告 028 第 9 節）：自製卡 9T24 FW 處理 CMD38 很慢（co-sim L1：一筆約 3 s），Android 的 f2fs
 預設會一直送小抹除。mount_all 讀的是 vendor 分區的 /vendor/etc/fstab.rk30board，所以改這一份：
   /data  ：discard → nodiscard（f2fs 預設就開 discard，必須明確寫 nodiscard）
   /cache ：拿掉 ,discard（ext4 預設不 discard）

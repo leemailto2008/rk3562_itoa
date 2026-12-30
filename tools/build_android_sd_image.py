@@ -2,7 +2,7 @@
 # wk_claude/tools/build_android_sd_image.py
 """把原廠 Android 13 組成一張 TF 卡映像（Config8 從卡開 Android），只在電腦上做，不碰板子和卡。
 
-做法（依據 docs/reports/028）：
+做法（依據內部報告 028）：
   - sector 64 起到 0x4000 前：IDB（DDR + SPL），取自已驗證的 SD 映像 stage2_debian11_sd_fixed.img。
   - GPT：照原廠 parameter.txt 的 mtdparts（名稱、起點、大小）；userdata 先只放 --userdata-mib（全 0），
     上卡後再由 rk_mkbootcard --android 擴到卡尾。

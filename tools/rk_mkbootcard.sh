@@ -160,7 +160,7 @@ cmd_write() {
     if [ -z "$img" ]; then
         # 1.4：不再自動挑「最新的檔案」（12-10 發現會挑到舊的 _sd25m）；只有一個映像時才自動用
         local n; n=$(ls "$IMG_DIR"/*.img.gz 2>/dev/null | wc -l)
-        [ "$n" -le 1 ] || die "$IMG_DIR 裡有 $n 個映像，請用 --image 指定（目前 MYTEK 最終版用 stage2_debian11_sd_fixed.img.gz）"
+        [ "$n" -le 1 ] || die "$IMG_DIR 裡有 $n 個映像，請用 --image 指定（目前自製卡最終版用 stage2_debian11_sd_fixed.img.gz）"
         img=$(ls "$IMG_DIR"/*.img.gz 2>/dev/null | head -1)
     fi
     [ -f "$img" ] || die "找不到映像（$IMG_DIR/*.img.gz）"
@@ -415,7 +415,7 @@ pick_image() {
     if [ -z "$img" ] && [ -n "$hint" ] && [ -f "$IMG_DIR/$hint" ]; then img="$IMG_DIR/$hint"; fi
     if [ -z "$img" ]; then
         n=$(ls "$IMG_DIR"/*.img.gz 2>/dev/null | wc -l)
-        [ "$n" -le 1 ] || { echo "[ERR] $IMG_DIR 裡有 $n 個映像，卡上也沒有紀錄，請用 --image 指定（目前 MYTEK 最終版用 stage2_debian11_sd_fixed.img.gz）" >&2; return 1; }
+        [ "$n" -le 1 ] || { echo "[ERR] $IMG_DIR 裡有 $n 個映像，卡上也沒有紀錄，請用 --image 指定（目前自製卡最終版用 stage2_debian11_sd_fixed.img.gz）" >&2; return 1; }
         img=$(ls "$IMG_DIR"/*.img.gz 2>/dev/null | head -1)
     fi
     [ -f "$img" ] || { echo "[ERR] 找不到映像 $img" >&2; return 1; }

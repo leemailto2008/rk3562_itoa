@@ -1,21 +1,21 @@
 # 目前進度總整理（2026-12-18 15:50 更新）
 
-細節與原始數字在 [reports/024](reports/024_claude_to_andrew_mytek_sample_phase.md)（第 1～23 節）與 [shared/PLAN1_SD_BOOT.md](shared/PLAN1_SD_BOOT.md)。
+細節與原始數字在內部報告 024（不公開）（第 1～23 節）與 [shared/PLAN1_SD_BOOT.md](shared/PLAN1_SD_BOOT.md)。
 卡的量測討論在 GitLab `rk_dbg_ai_handshake_messages` issue #1（與 cosim：卡控制器韌體；dr：專案管理）。
 
-## 0. 12-17／12-18 新進度（細節在 [reports/028](reports/028_claude_to_andrew_android_sd_boot_analysis.md)）
+## 0. 12-17／12-18 新進度（細節在內部報告 028（不公開））
 
 - **TF 卡也能開原廠 Android 13**（Config8）：boot／recovery 的 `boot_devices` 改成 SD、misc 寫 0；eMMC 在 Android 下也看不到。
   SanDisk：熱重開 15＋100 輪、冷開機 5 次，全部成功。
-- **MYTEK 卡要用「nodiscard＋notrim」版**：9T24 FW 每筆抹除很慢（co-sim L1 約 0.67–3 s），Android 預設每分鐘兩百多筆小抹除。
+- **自製卡要用「nodiscard＋notrim」版**：9T24 FW 每筆抹除很慢（co-sim L1 約 0.67–3 s），Android 預設每分鐘兩百多筆小抹除。
   改 vendor fstab：`/data` nodiscard，userdata／cache／gzpeite／logo_rk 加 `notrim`（擋 vold idle maintenance 的 fstrim）；
   做卡時 userdata 先用 `make_f2fs -t 0` 格式化（擋第一次開機的整區 trim）。co-sim 在改 FW 的 CMD38（81 #1 3927）。
 - **卡 1（fx7）第一次從 TF 卡開 Android**（rkb2）：熱重開 100/100、mmc 錯誤 0、CMD38 0；
   60 分鐘 4 KiB 隨機寫＋fsync 148,839 筆，最大 60 ms（SanDisk 同條件最大 960 ms）。
-- 卡座：12-17 換新後（兩塊）熱重開 Debian 58/58；12-17 rkb1 卡槽和 MYTEK 卡接觸不穩（卡 1 掉出來一次、冷開機兩次 BootROM 讀不到）。
+- 卡座：12-17 換新後（兩塊）熱重開 Debian 58/58；12-17 rkb1 卡槽和自製卡接觸不穩（卡 1 掉出來一次、冷開機兩次 BootROM 讀不到）。
   **12-18 早上 rkb1 卡槽再換新**：卡 3（fx9）在 rkb1 Android 熱重開 15/15。
 - **12-18**：卡 1（fx7）Android 冷開機 10/10、閒置一整夜沒事；卡 3 開成 fx9、做成 Android 卡，rkb1 熱重開 15/15；客戶看過 SD 開 Android 的展示。
-- **12-18 下午 MYTEK 實卡 CMD38 實測**（Andrew 批准；report 028 §12）：卡 3 fx9（含 co-sim 的 CMD38 改法）vs 卡 1 fx7。
+- **12-18 下午自製卡 CMD38 實測**（Andrew 批准；report 028 §12）：卡 3 fx9（含 co-sim 的 CMD38 改法）vs 卡 1 fx7。
   256 MiB 刪檔的小筆抹除中位 6.6 ms vs 153 ms（快 20 倍以上），最慢一筆 395 ms vs 817 ms；兩張都沒有逾時、mmc 錯誤 0，
   保留檔 md5 OK，測完熱重開各 3/3。`/data` 在 nodiscard 下 fstrim 是 0 B：nodiscard＋notrim 版平常幾乎不送 CMD38。
 - 冷開機的失敗：卡 3（fx6）rkb1 09:37 開進 Debian 後約 23 s 卡不回（只一次，沒有 mmc 錯誤行）；之後迴圈已改成掉卡時用 bash 內建讀 /dev/kmsg。
@@ -24,7 +24,7 @@
 
 - **TF 卡開機可以用了**：Debian 11（kernel 5.10.209）從 TF 卡開機，兩塊板子都驗證過；eMMC 上的原廠 Android 13 完全沒動。
 - **直接 SD 開機（Config8）也通了**：rkb2 改了開機設定後，BootROM 直接執行卡上的第一階段程式，**SD 映像不用改**。
-- **MYTEK 卡**：根因是卡在 High-Speed 模式用下降緣送資料、延遲太長；cosim 改韌體後，**第 0 級（不開輸出選項）**定為最終版，2、3 號卡全部通過驗收。1 號卡的「修正版 FW」還在查。
+- **自製卡**：根因是卡在 High-Speed 模式用下降緣送資料、延遲太長；cosim 改韌體後，**第 0 級（不開輸出選項）**定為最終版，2、3 號卡全部通過驗收。1 號卡的「修正版 FW」還在查。
 
 - **12-14 fx6（卡 2、3 重開）**：卡 2 已製卡。現在的映像只會跑 HS 50 MHz／3.3 V（DT 沒開 UHS、LDO5 鎖 3.3 V），測不到 fx6 的 SDR104；UHS 版 boot 分區檔已做好、驗證過，還沒上卡。**12-15**：
   - Andrew 說這類卡（6601）只能用 3.3 V，但決定照樣試 UHS 版。
@@ -38,7 +38,7 @@
     - 卡 2 在 F103-AN 上初始化 20/20 成功。
     - 失敗都和卡片偵測（CDETECT）或認卡階段的接觸有關，沒有看到 fx6 有問題的證據。
     - 已做好 kernel `non-removable` 的 boot 檔，還沒上卡。
-    - 見 `docs/reports/027`。見 `docs/reports/026`。
+    - 見內部報告 027。見 `docs/reports/026`。
   - **23:20（Andrew 下班後，不寫卡）**：
     - 卡上 U-Boot 不看偵測腳的 `cd-gpios` 版 uboot.img 做好、驗過（`941a0bca…`），還沒寫卡。
     - 「卡上 SPL 讀完卡，接著卡上 U-Boot 說 no card present」這種失敗，SanDisk（rkb1 14:58，推定）和 12-10 的卡 1 也有，不是 fx6 特有。
@@ -71,7 +71,7 @@ Config8（直接 SD）：BootROM → 卡上第 64 磁區（DDR v1.09 + 卡上 SP
 - ADC（`SARADC0_BOOT`）：Config7 實測 680～681（標稱 683）；rkb2 的 Config8 實測 829（標稱 796，下一格 Config9「Do Not Use」910），餘裕偏小，Andrew 自行調整。
 - **Config8 時 Linux 看不到 eMMC（12-15 在 rkb1 實測確認）**：eMMC 的腳位停在 GPIO（TRM Part1 p.271、p.1322～1323），因為卡上 kernel 的 DT 裡 eMMC 節點沒有 pinctrl，而 Config8 時 BootROM 不碰 eMMC。在執行中切腳位＋重綁驅動後，eMMC 以 HS400ES 200 MHz 出現。工具是 `rk_emmc on`（一律唯讀）；永久修要在卡上 DT 補 pinctrl。
 
-## 3. MYTEK 卡（59.5 GB SDXC，卡內控制器韌體由 cosim 負責）
+## 3. 自製卡（59.5 GB SDXC，卡內控制器韌體由 cosim 負責）
 
 | 階段 | 結論 |
 |---|---|

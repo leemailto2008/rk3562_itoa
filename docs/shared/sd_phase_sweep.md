@@ -4,7 +4,7 @@
 | 項目 | 內容 |
 |---|---|
 | 用途 | 量一張卡在 RK3562 TF 卡槽上「哪些取樣時間點讀得對」，用來選 host 的時脈與取樣相位，或驗證卡端的修改 |
-| 建立 | 2026-12-07，GitLab `rk_dbg_ai_handshake_messages` issue #1（MYTEK 卡在 50 MHz 讀取錯誤） |
+| 建立 | 2026-12-07，GitLab `rk_dbg_ai_handshake_messages` issue #1（自製卡在 50 MHz 讀取錯誤） |
 | 腳本 | `wk_claude/tools/sd_phase_sweep.sh`、`sd_hs_check.sh`、`sd_soak.sh`、`sd_clk_check.sh` |
 | 適用 | PET-RK3562-P04，Debian 映像（kernel 5.10.209），待測卡插在板上的 TF 卡槽並作為開機卡 |
 
@@ -14,7 +14,7 @@
 - 換一款卡，或要評估別家廠牌的卡。
 - 改了板子的走線、卡座，或想確認高低溫下的餘量。
 
-背景：2026-12-07 量到的 MYTEK 卡，切到 High-Speed 後資料仍從時脈下降緣送出、輸出邊緣很慢，所以要把取樣點往後移（50 MHz 時 90°）。**卡端如果修成照規格從上升緣送出，取樣點要回到 0° 附近，90° 會讀錯。** 兩種卡不能共用 50 MHz＋90° 這個設定。
+背景：2026-12-07 量到的自製卡，切到 High-Speed 後資料仍從時脈下降緣送出、輸出邊緣很慢，所以要把取樣點往後移（50 MHz 時 90°）。**卡端如果修成照規格從上升緣送出，取樣點要回到 0° 附近，90° 會讀錯。** 兩種卡不能共用 50 MHz＋90° 這個設定。
 
 ## 2. 原理（看數據前要知道的三件事）
 
@@ -109,7 +109,7 @@ bash /root/sd_soak.sh 8
 
 ## 5. 怎麼讀結果
 
-輸出範例（MYTEK 卡，50 MHz）：
+輸出範例（自製卡，50 MHz）：
 
 ```
 degree  delay  reg         quick  full   reverted  resets  data_err  quick_ms error status (first kinds) | cmd errors
@@ -140,10 +140,10 @@ degree  delay  reg         quick  full   reverted  resets  data_err  quick_ms er
 
 | 卡 | 時脈 | 可取樣範圍（相對 0° 取樣點） |
 |---|---|---|
-| MYTEK 59.5G（現況，下降緣送出） | 50 MHz | 約 1.1 – 10.6 ns |
-| MYTEK 59.5G（現況） | 39.6 MHz | 0.5 – 約 13 ns 實測通過；起點依模型估算約在 −1.5 ns |
+| 自製卡 59.5G（現況，下降緣送出） | 50 MHz | 約 1.1 – 10.6 ns |
+| 自製卡 59.5G（現況） | 39.6 MHz | 0.5 – 約 13 ns 實測通過；起點依模型估算約在 −1.5 ns |
 | SanDisk 32G | 50 MHz、39.6 MHz | 除了約 9 – 11 ns 以外都可以 |
-| MYTEK 修成上升緣送出後（cosim 估算，未實測） | 50 MHz | 約 −5.9 – 3.6 ns |
+| 自製卡修成上升緣送出後（cosim 估算，未實測） | 50 MHz | 約 −5.9 – 3.6 ns |
 
 ## 6. 把選定的設定做進映像
 

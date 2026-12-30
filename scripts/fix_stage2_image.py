@@ -10,11 +10,11 @@
            更新 RSCE entry 的 SHA1，再更新 FIT images/resource/hash 的 sha256。
   sdclk    複製來源 → 目標，把 kernel 裝置樹 TF 卡槽節點 (mmc@ff880000) 的 max-frequency 改成 --hz。
            FIT fdt 與 resource 的 rk-kernel.dtb 同步修改，並更新 RSCE 與 FIT 的各個 hash。
-           用途：MYTEK 59.5G SDXC 卡在 50 MHz 高速模式會 I/O error（實測 45.7 MHz 以下正常）。
+           用途：自製 59.5G SDXC 卡在 50 MHz 高速模式會 I/O error（實測 45.7 MHz 以下正常）。
   sdphase  複製來源 → 目標，TF 卡槽節點設 max-frequency=--hz，並新增 rockchip,default-sample-phase=--phase。
            新屬性讓 dtb 變大 34 bytes：剛好用掉 FIT 與 RSCE 裡 dtb 後面的空隙，其他區塊都不搬動；
            為了騰出空間，會拿掉同一節點裡用不到的 cap-mmc-highspeed（該卡槽已設 no-mmc）。
-           用途：MYTEK 卡在 50 MHz 要把取樣相位設到 90 度才讀得穩（GitLab issue #1 的相位掃描）。
+           用途：自製卡在 50 MHz 要把取樣相位設到 90 度才讀得穩（GitLab issue #1 的相位掃描）。
   sduhs    從映像取出 boot 分區成 64 MiB 檔（給 sd_boot_swap.sh），改成 UHS 版：TF 卡槽加 sd-uhs-sdr104、
            max-frequency=--hz，LDO5（vccio_sd）最低電壓改 1.8 V。dtb 只多 12 bytes（字串已存在），FIT/RSCE 同步。
            依據：TRM Part1 17.6.2.13（p.1253）UHS-I 電壓切換；GPIO2_IOC_IO_VSEL0 bit0 預設由硬體偵測 VCCIO3 電壓（p.306–307）。

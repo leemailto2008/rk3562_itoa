@@ -2,7 +2,7 @@
 """在 rkb1（或 --board rkb2）上對卡槽裡的卡啟動 sd_card_level.sh（一張卡、一級輸出延遲的整套量測）。
 
 經 Type-C adb 做四件事：
-  1. 確認連到的是 rkb1，而且是從卡槽的卡（mmcblk1）開機、卡名符合預期（預設 MYTEK）。
+  1. 確認連到的是 rkb1，而且是從卡槽的卡（mmcblk1）開機、卡名符合預期（預設是 boards.json 的 card_name）。
   2. 把 tools/ 下的四支量測腳本推到板子的 /root/sdtest/，比對 sha256。
   3. 在卡上的 /etc/rk_bootcard_info 補一行 card_label=… delay_level=…（已經有就不重複寫）。
   4. 在背景啟動量測。結果在板子的 /dev/shm/card_level.txt，用 wait_card_level.py 等它跑完並收回來。
@@ -19,7 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from boardreg import board_serial  # noqa: E402  (boards.json，不進 git)
+from boardreg import board_serial, card_name  # noqa: E402  (boards.json，不進 git)
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 sys.stderr.reconfigure(encoding="utf-8", errors="replace")
@@ -52,9 +52,10 @@ def main() -> int:
     ap.add_argument("--gib", type=int, default=4)
     ap.add_argument("--steps", default="period,fine,read,period2,freq")
     ap.add_argument("--high", default="", help="66 MHz 以上要加掃的頻率，格式 clksel:MHz，空白隔開")
-    ap.add_argument("--expect-name", default="MYTEK", help="卡槽裡的卡應該回報的名稱")
+    ap.add_argument("--expect-name", default="", help="卡槽裡的卡應該回報的名稱，沒給就用 boards.json 的 card_name")
     ap.add_argument("--made-at", default="", help="這張卡 made_at 應該有的開頭，逗號隔開可列多個，例如 2026-12-08T18:3,2026-12-08T18:4；對不上就不啟動")
     args = ap.parse_args()
+    args.expect_name = args.expect_name or card_name()
     BOARD.update(name=args.board, serial=board_serial(args.board))
 
     serial = sh("cat /proc/cpuinfo | grep -i '^Serial' | tr -d ' \\t' | cut -d: -f2")

@@ -27,6 +27,7 @@ from pathlib import Path
 import serial
 
 from rkb_wifi_link import Console, serial_of
+from boardreg import card_name
 from start_card_level import BOARD, ROOT, run, sh
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
@@ -109,8 +110,8 @@ def check(c: Console, made_at: str) -> dict[str, str] | None:
                  "clk=$(grep '^clock' /sys/kernel/debug/mmc1/ios | tr -dc 0-9) "
                  "adc=$(cat /sys/bus/iio/devices/iio:device0/in_voltage0_raw) up=$(cut -d. -f1 /proc/uptime)\"", 20))
     print(f"rkb2 卡槽：{d}")
-    if d.get("name") != "MYTEK" or not d.get("root", "").startswith("/dev/mmcblk1"):
-        print("[ERR] rkb2 不是從卡槽的 MYTEK 卡開機")
+    if d.get("name") != card_name() or not d.get("root", "").startswith("/dev/mmcblk1"):
+        print("[ERR] rkb2 不是從卡槽裡的自製卡開機")
         return None
     if made_at and not any(d.get("made", "").startswith(x) for x in made_at.split(",") if x):
         print(f"[ERR] made_at 對不上（要以 {made_at} 開頭）")

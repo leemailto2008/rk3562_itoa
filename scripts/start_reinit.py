@@ -9,7 +9,7 @@
 
 --only-cmd13：只送 CMD13（查狀態，不改卡的狀態）驗證 ioctl 結構，不做測試。
 
-用法：python start_reinit.py --expect-name MYTEK --made-at 2026-12-09T12:4 [--cycles 3] [--only-cmd13]
+用法：python start_reinit.py --made-at 2026-12-09T12:4 [--cycles 3] [--only-cmd13]
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import sys
 
+from boardreg import card_name
 from start_card_level import BOARD, ROOT, board_serial, run, sh
 
 sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
@@ -38,11 +39,12 @@ CMD13_ONLY = (
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--board", default="rkb1", help="boards.json 的暱稱：rkb1 或 rkb2")
-    ap.add_argument("--expect-name", default="MYTEK")
+    ap.add_argument("--expect-name", default="", help="沒給就用 boards.json 的 card_name")
     ap.add_argument("--made-at", default="", help="made_at 應該有的開頭，逗號隔開；對不上就不啟動")
     ap.add_argument("--cycles", type=int, default=3)
     ap.add_argument("--only-cmd13", action="store_true")
     args = ap.parse_args()
+    args.expect_name = args.expect_name or card_name()
     BOARD.update(name=args.board, serial=board_serial(args.board))
 
     serial = sh("cat /proc/cpuinfo | grep -i '^Serial' | tr -d ' \\t' | cut -d: -f2")

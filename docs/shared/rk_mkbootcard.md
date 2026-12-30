@@ -2,7 +2,7 @@
 # rk_mkbootcard 製卡工具 SOP（標準作業程序）
 
 > **2026-12-10 更新：日常操作請照 `doc/SOP_bootcard.md`（新開的卡、映像更新、在 rkb2 驗證，每步都有確認方法）。**
-> 本文第 3 節「MYTEK 卡一定要用 `_sd40m` 映像」已過時：最終版韌體的卡用 `stage2_debian11_sd_fixed.img.gz`。工具已到 1.4 版：有多個映像時要用 `--image` 指定；rkb1 的 usbmount 已關閉，卡插進讀卡機不會被自動掛載。
+> 本文第 3 節「自製卡一定要用 `_sd40m` 映像」已過時：最終版韌體的卡用 `stage2_debian11_sd_fixed.img.gz`。工具已到 1.4 版：有多個映像時要用 `--image` 指定；rkb1 的 usbmount 已關閉，卡插進讀卡機不會被自動掛載。
 
 
 | 項目 | 內容 |
@@ -44,14 +44,14 @@
 | 卡 | 50 MHz（舊映像 `…_sd_fixed`） | 40 MHz（現行映像 `…_sd_fixed_sd40m`） |
 |---|---|---|
 | SanDisk 32G（卡名 `SD32G`，SDHC） | 正常 | 正常（尚未實際開機驗證，40 MHz 比 50 MHz 寬鬆） |
-| MYTEK 59.5G（卡名 `MYTEK`，SDXC） | **開不了機**：`I/O error`，kernel panic 循環重開 | 正常（rkb1 實機開機驗證） |
+| 自製卡 59.5G（SDXC） | **開不了機**：`I/O error`，kernel panic 循環重開 | 正常（rkb1 實機開機驗證） |
 
-- MYTEK 卡實測：實際時脈 45.7 MHz 以下讀取都正確，只有剛好 50 MHz 會出錯。寫入在 40 與 25 MHz 驗證過。
+- 自製卡實測：實際時脈 45.7 MHz 以下讀取都正確，只有剛好 50 MHz 會出錯。寫入在 40 與 25 MHz 驗證過。
 - 現行映像把 kernel 裝置樹 (device tree) 的 TF 卡時脈上限設成 40 MHz。板子的時脈產生器除不出剛好 40，實際是 39.6 MHz，開機 log 會印 `Bus speed (slot 0) = 39600000Hz (slot req 40000000Hz …)`。
 - 循序讀取速度約 17 MB/s。
-- **MYTEK 卡一定要用 `_sd40m` 映像。** 舊映像已從 rkb1 移除，避免誤用。
+- **自製卡一定要用 `_sd40m` 映像。** 舊映像已從 rkb1 移除，避免誤用。
 - 如果之後在別款卡或高溫下又出現 `I/O error`，依第 8 節把上限改成 25 MHz 重做映像。
-- 完整的測試數據在 `to_andrew/023_claude_to_andrew_mytek_card_sd_clock.md`。
+- 完整的測試數據在 `to_andrew/023`。
 
 ## 4. 操作步驟
 
@@ -260,5 +260,5 @@ adb.exe -s <板子的 adb 序號> shell chmod 755 /usr/local/sbin/rk_mkbootcard
 
 | 映像 | 日期 | 說明 |
 |---|---|---|
-| `stage2_debian11_sd_fixed` | 2026-12-07 | TF 卡時脈 50 MHz。SanDisk 32G 可用；MYTEK 59.5G 開不了機。已從 rkb1 移除。 |
+| `stage2_debian11_sd_fixed` | 2026-12-07 | TF 卡時脈 50 MHz。SanDisk 32G 可用；自製卡 59.5G 開不了機。已從 rkb1 移除。 |
 | `stage2_debian11_sd_fixed_sd40m` | 2026-12-07 | TF 卡時脈上限 40 MHz（實際 39.6）。現行映像。 |
