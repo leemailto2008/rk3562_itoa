@@ -15,10 +15,10 @@
 - **專案根目錄 (Project Root)**：`F:\21_prj_RockChip_RK3562`
 - **你的工作目錄 (Your Workspace)**：`F:\21_prj_RockChip_RK3562\wk_claude`
 - **目標硬體 (Target Board)**：
-  - 開發板：`PET-RK3562-P04`（廣州佩特科技主板，RK3562 Cortex-A53 四核 64-bit ARM64、2GB LPDDR4、16GB eMMC、1× TF 卡槽、Type-C 燒錄/調試口）。
+  - 開發板：`PET-RK3562-P04`（RK3562 Cortex-A53 四核 64-bit ARM64、2GB LPDDR4、16GB eMMC、1× TF 卡槽、Type-C 燒錄/調試口）。
   - 電路圖：`../doc_msic/PET-RK3562-P04_開發板文件/m1003_main_v1.3_20260831_ok.pdf`（及 V1.2）。
   - 晶片手冊：`../doc_msic/PET-RK3562-P04_開發板文件/Rockchip RK3562 TRM V1.0 Part1.pdf` 與 `Part2.pdf`。
-  - 原廠資源：`../doc_msic/PET-RK3562-P04_開發板文件/RK3562_P04_安卓一体屏_广州佩特科技/`（含 Android / Debian / Ubuntu / Ubuntu RT 映像、`RKDevTool.7z`、`GZPEITE_ToolChain.tar.xz`）。
+  - 原廠資源：`../doc_msic/PET-RK3562-P04_開發板文件/RK3562_P04_安卓一体屏（開發板廠商）/`（含 Android / Debian / Ubuntu / Ubuntu RT 映像、`RKDevTool.7z`、原廠 ToolChain 壓縮檔）。
 - **當前主線任務 (Active Plan)**：**Plan 1 — SD Card (TF Card) Boot**，完整目標見 `../doc/PLAN1_SD_BOOT.md`。
 
 ## 3. 工作區權限邊界 (Workspace Ownership Boundary)
