@@ -1,7 +1,7 @@
 # wk_claude/scripts/sync_docs.py
 """把專案根目錄的報告與共用文件複製進 wk_claude/docs/（git repo），並遮蔽板子識別資料；也能檢查整個 repo。
 
-repo（http://gitlab.mytekcentral.com:8081/andrew.lee/rk3562_itoa）是公開的，所以：
+repo（http://gitlab:8081/<account>/rk3562_itoa）是公開的，所以：
   - 板子的 CPU serial、MAC、eMMC CID 換成 <rkb1-serial> 這類代稱（來源：boards.json，不進 git）；
   - 其他要遮的字（WiFi 名稱、USB 轉串口序號等）放在 private_terms.txt（不進 git），每行「字串<TAB>代稱」。
 
